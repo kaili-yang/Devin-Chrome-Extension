@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { color-scheme: light dark; font: 13px/1.4 system-ui, -apple-system, sans-serif; }
+      body { width: 320px; margin: 0; padding: 14px; }
+      h1 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+      h1 img { width: 20px; height: 20px; }
+      .status { padding: 8px 10px; border-radius: 6px; margin-bottom: 10px; }
+      .ok { background: #e6f4ea; color: #137333; }
+      .bad { background: #fce8e6; color: #a50e0e; }
+      .paused { background: #fef7e0; color: #b06000; }
+      @media (prefers-color-scheme: dark) {
+        .ok { background: #0d3a1e; color: #81c995; }
+        .bad { background: #4a1612; color: #f28b82; }
+        .paused { background: #3d2e00; color: #fdd663; }
+      }
+      code { font-size: 11px; word-break: break-all; }
+      ul { margin: 4px 0 10px; padding-left: 18px; }
+      label { display: block; margin: 10px 0 4px; font-weight: 600; }
+      textarea { width: 100%; box-sizing: border-box; height: 64px; font: 12px ui-monospace, monospace; }
+      .row { display: flex; gap: 8px; margin-top: 10px; }
+      button { flex: 1; padding: 6px; cursor: pointer; }
+      .muted { opacity: 0.7; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1><img src="icons/icon48.png" alt="" />Devin for Chrome</h1>
+    <div id="status" class="status">Checking…</div>
+    <div id="sessions"></div>
+    <label for="blocked">Blocked sites <span class="muted">(one host per line, includes subdomains)</span></label>
+    <textarea id="blocked" placeholder="bank.example.com"></textarea>
+    <div class="row">
+      <button id="pause">Pause Devin</button>
+      <button id="save">Save</button>
+      <button id="reconnect">Reconnect</button>
+    </div>
+    <p class="muted">Devin only controls tabs in its own blue “Devin” tab group. Drag a tab into the group to share it.</p>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

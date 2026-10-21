@@ -1,0 +1,9 @@
+packages:
+  - .
+
+# Supply-chain guard: only resolve versions published at least 7 days ago.
+minimumReleaseAge: 10080
+
+# Install scripts are blocked by default; esbuild only validates its prebuilt platform binary.
+allowBuilds:
+  esbuild: true
