@@ -1,4 +1,5 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -181,5 +182,57 @@ describe('native host ⇄ bridge client', () => {
     writeFileSync(join(dir, '999999.sock'), '');
     cleanStaleSockets(dir);
     expect(discoverSockets(dir)).toEqual([]);
+  });
+});
+
+describe('side panel chat in the native host', () => {
+  it('runs one agent per chat, forwards its events, and stops it when the browser goes away', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dc-chat-'));
+    const ext = fakeExtension();
+    const log: string[] = [];
+    const host = await startNativeHost({
+      input: ext.input,
+      output: ext.output,
+      runDir: dir,
+      pid: process.pid,
+      createAgent: ({ chatId, model, onEvent }) => ({
+        start: async () => onEvent({ kind: 'ready', model }),
+        prompt: async (text) => onEvent({ kind: 'text', text: `echo ${text}` }),
+        cancel: () => log.push(`cancel ${chatId}`),
+        stop: () => {
+          log.push(`stop ${chatId}`);
+          onEvent({ kind: 'ended', text: 'bye', error: false });
+        },
+      }),
+    });
+    const events = () => ext.received.filter((m) => m.type === 'chat_event');
+    ext.send({ type: 'chat_start', chatId: 'a', deviceId: 'd', model: 'm' });
+    ext.send({ type: 'chat_start', chatId: 'a', deviceId: 'd' });
+    ext.send({ type: 'chat_prompt', chatId: 'a', text: 'hi' });
+    ext.send({ type: 'chat_cancel', chatId: 'a' });
+    await waitFor(() => events().length === 2);
+    expect(events()).toEqual([
+      { type: 'chat_event', chatId: 'a', event: { kind: 'ready', model: 'm' } },
+      { type: 'chat_event', chatId: 'a', event: { kind: 'text', text: 'echo hi' } },
+    ]);
+    for (const chatId of ['b', 'c', 'd']) ext.send({ type: 'chat_start', chatId, deviceId: 'd' });
+    await waitFor(() => events().some((m) => (m as { chatId: string }).chatId === 'd'));
+    expect(events().at(-1)).toMatchObject({ chatId: 'd', event: { kind: 'ended', error: true } });
+    await host.close();
+    expect(log).toEqual(['cancel a', 'stop a', 'stop b', 'stop c']);
+  });
+
+  it('cannot be reached by MCP clients on the socket', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dc-chat-'));
+    const ext = fakeExtension();
+    let created = 0;
+    const host = await startNativeHost({ input: ext.input, output: ext.output, runDir: dir, pid: process.pid, createAgent: () => (created++, { start: async () => {}, prompt: async () => {}, cancel: () => {}, stop: () => {} }) });
+    const socket = connect(host.socketPath);
+    await new Promise((r) => socket.once('connect', r));
+    socket.write(encodeFrame({ type: 'chat_start', chatId: 'x', deviceId: 'd' }));
+    await new Promise((r) => setTimeout(r, 60));
+    expect(created).toBe(0);
+    socket.destroy();
+    await host.close();
   });
 });

@@ -4,14 +4,16 @@
  *   Devin ──stdio/MCP──▶ MCP server ──unix socket──▶ native host ──native messaging──▶ extension
  *
  * Both the unix socket and Chrome native messaging carry 4-byte little-endian length-prefixed
- * UTF-8 JSON frames. Unlike Claude's bridge, every call carries an id so several Devin sessions
+ * UTF-8 JSON frames. Every call carries an id, so several Devin sessions
  * (and parallel calls within one) can share a single browser.
  */
+
+import type { ChatCommand, ChatNotice } from './chat.js';
 
 export const NATIVE_HOST_NAME = 'io.github.kaili_yang.tabrein';
 /** Names used before the rename; install and uninstall remove their manifests. */
 export const LEGACY_HOST_NAMES = ['com.devin.chrome_bridge'] as const;
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /**
  * Ids the Chrome Web Store assigned to published builds. The store package drops the manifest `key`,
@@ -75,6 +77,7 @@ export type HostToExtension =
   | { type: 'connect_request'; requestId: number }
   | { type: 'connect_cancel'; requestId: number }
   | { type: 'session_opened'; sessionId: string; client: string }
+  | ChatNotice
   | { type: 'session_closed'; sessionId: string }
   | { type: 'pong' };
 
@@ -82,6 +85,7 @@ export type ExtensionToHost =
   | { type: 'hello'; extension: ExtensionInfo; protocol: number }
   | { type: 'result'; id: number; result: ToolResult }
   | { type: 'connect_accept'; requestId: number }
+  | ChatCommand
   | { type: 'ping' };
 
 export function textResult(text: string, isError = false): ToolResult {

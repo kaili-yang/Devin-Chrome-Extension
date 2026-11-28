@@ -26,8 +26,10 @@ Chrome extension + MCP server that lets a local Devin agent control the user's C
 - Site approval lives in `permissions.ts`: anything that is not an explicit allow must refuse. A new tool that returns page data goes in `returnsPageData` (tools.ts) so its result is re-checked.
 - Only extension pages may send settings or approval messages (`background.ts` checks `sender.url`); the in-page bar may send only `stop`.
 - Live checks of approval: `*.localhost` never asks. `tabrein call` is one session per command; use a long-lived MCP client to test session grants.
-- Claude in Chrome is proprietary: borrow ideas only, never copy its code, prompts or assets.
+- Write original code, prompts and artwork; never copy them from other products.
 - Data handling changes need a new `CONSENT_VERSION` (settings.ts), and matching updates to onboarding.html, PRIVACY.md and store/listing.md.
 - Content scripts are on every page: they must stay dormant until the service worker calls them.
 - Anything long-running must respect `ToolContext.deadline` and `signal`.
+- Side panel agent (`src/host/agent/`, `chatRelay.ts`): treat `guard.ts`, `lockdown.ts` and `session.ts` as security code. Devin's hooks fail open and its deny rules do not cover the read tool; never drop the guard, the fail-closed wrapper, the preflight or the watchdog, and re-run a live breakout test after a Devin CLI upgrade. Verify by effects (files, site requests), not by what the model says, and check that forbidden tools were actually attempted.
+- Live agent tests must find only their own `devin acp` processes (by working directory): the user's Devin app runs its own.
 - Dependency policy: `minimumReleaseAge` in `pnpm-workspace.yaml` must not be relaxed.

@@ -160,6 +160,14 @@ export async function requireApproval(
   );
 }
 
+/** An explicit act of the user (sharing a tab) allows its site for the session and lifts an earlier refusal. */
+export async function allowForSession(sessionId: string, host: string): Promise<void> {
+  await remember(sessionId, 'allowed', host);
+  const all = await loadSites();
+  all[sessionId]!.denied = all[sessionId]!.denied.filter((h) => h !== host);
+  await chrome.storage.session.set({ [STORAGE_KEY]: all });
+}
+
 export function describeRequest(id: string): { host: string; sessionId: string; plan?: Pending['plan'] } | null {
   const p = pending.get(id);
   return p ? { host: p.host, sessionId: p.sessionId, ...(p.plan ? { plan: p.plan } : {}) } : null;

@@ -1,4 +1,6 @@
-# TabRein for Devin
+# Devin-Chrome-Extension
+
+**TabRein for Devin** is the name of the extension in this repository.
 
 Let the Devin agent on your computer drive your own Chrome: open pages, read them, click, type, fill forms, upload
 files, read the console and network, take screenshots and record GIFs. It works in your real browser, so it is already
@@ -8,8 +10,7 @@ signed in wherever you are.
 **Requirements:** macOS or Linux, Chrome or another Chromium browser (Chrome 116+), Node.js 22+, pnpm, and the Devin CLI.
 
 > Independent open-source project. Not made, endorsed or supported by [Cognition](https://cognition.com), the maker of
-> Devin. Its tool set is broadly modelled on Claude in Chrome's public tool interface; the code is original, and the
-> project is not affiliated with Anthropic.
+> Devin.
 
 ```
 Devin ──stdio/MCP──▶ tabrein mcp ──unix socket──▶ tabrein native-host ──native messaging──▶ extension ──CDP / chrome.*──▶ tabs
@@ -57,6 +58,30 @@ registration), run `devin mcp remove devin-chrome`, reload the extension, accept
 **Uninstall:** `node dist/host/cli.js uninstall`, `devin mcp remove tabrein`, remove the extension, and delete
 `~/.local/state/tabrein` if you do not want to keep saved screenshots and GIFs.
 
+## Chat side panel
+
+Talk to Devin from Chrome's side panel: click the toolbar icon, then **Open chat panel**. It is off until you accept its
+notice. Press **Share this tab** to hand the page you are looking at to the conversation, then ask, for example, to test
+a form or collect the rows of a list. It needs the Devin CLI installed and signed in (`devin auth login`); run
+`install` again if you install the CLI later. The model is your Devin default unless you set one under **Settings** in
+the panel.
+
+How it works: the helper starts `devin acp` and gives it only the TabRein browser tools.
+
+| Layer | What it does |
+|---|---|
+| Separate configuration | None of your allow rules, hooks, MCP servers or imports apply |
+| Deny rules | Devin refuses shell commands, edits, writes, search, web fetch and subagents |
+| Guard hook | Allows only the browser tools and reading Devin's own temp results. Devin's hooks fail open, so the hook command turns crashes and hangs into "block" |
+| Startup check | The agent is not started unless the guard answers correctly |
+| Watchdog | The agent is killed if the guard fails or anything outside the rule completes |
+| Private folders | Settings, temp results and an empty working folder per conversation, removed afterwards |
+
+**Remaining risk:** Devin enforces these limits itself. Deny rules alone do not stop its file reading tool, so that
+protection rests on the guard hook. In testing, a deliberately faulty guard was bypassed with a `..` path, and the
+watchdog ended the agent only after that one read. A bug in the guard or a change in a Devin release could expose files
+your account can read. Use the panel on sites you trust. Using Devin from your terminal is not affected by any of this.
+
 ## Tools
 
 | Tool | What it does |
@@ -74,13 +99,6 @@ registration), run `devin mcp remove devin-chrome`, reload the extension, accept
 | `update_plan` | The user approves a plan and its sites at once |
 | `shortcuts_list`, `shortcuts_execute` | Instructions saved in the options page |
 | `list_connected_browsers`, `select_browser`, `switch_browser` | Choose a browser profile; with several connected you must choose. `TABREIN_BROWSER=<deviceId>` presets it |
-
-## Differences from Claude in Chrome
-
-- No cloud bridge, side panel chat, scheduled tasks or voice: those need a hosted service or an agent inside the extension.
-- `find` matches keywords; it does not use a language model.
-- No enterprise policies or server-side site reputation list; protection is your approvals and blocked list.
-- `shortcuts_execute` returns the saved instructions to your agent; the extension does not run an agent itself.
 
 ## Safety
 
@@ -132,6 +150,10 @@ with a fresh profile after each build. Native host log: `~/.local/state/tabrein/
 ## Limits
 
 - macOS and Linux only.
+- `find` matches keywords; it does not understand free-form descriptions the way a language model would.
+- No scheduled tasks, voice input or access from Devin Cloud sessions.
+- The chat panel keeps no history of its own: closing it ends the conversation.
+- `shortcuts_execute` hands the saved instructions to your agent; the extension does not run an agent itself.
 - Cross-origin iframes are listed but not read. Only open shadow roots are walked.
 
 ## License

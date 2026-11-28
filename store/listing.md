@@ -29,6 +29,10 @@ When the agent uses a tab, TabRein reads page content, screenshots, addresses, c
 them through the local helper to the agent. The agent normally sends what it reads to its AI model service on the
 internet. The TabRein developer receives nothing. You must accept this in the extension before it turns on.
 
+CHAT SIDE PANEL (optional, off until you turn it on)
+Chat with Devin next to the page and share the current tab with one click. It starts the Devin CLI on your computer,
+restricted to the browser tools. It has its own notice that explains the limits and the remaining risk.
+
 WHAT YOUR AGENT CAN DO
 • Open pages, go back and forward, manage its own tabs
 • Read page structure and text, find elements, take screenshots
@@ -55,7 +59,8 @@ While the agent is in control, Chrome shows its "started debugging this browser"
 ## Privacy practices
 
 **Single purpose:**
-Let an AI agent running on the user's own computer operate browser tabs, at the user's request.
+Let an AI agent running on the user's own computer operate browser tabs, at the user's request, whether the request is
+made in the agent's terminal or in the extension's chat panel.
 
 **Permission justifications:**
 - `nativeMessaging`: the only link to the local helper that relays the agent's requests and the results.
@@ -65,6 +70,7 @@ Let an AI agent running on the user's own computer operate browser tabs, at the 
   even when the user limits the extension's site access; without it some tabs have no readable address.
 - `tabGroups`: create the per-session tab group that limits which tabs the agent may use.
 - `scripting`: call the page-reading and form-filling functions and show the in-page Stop bar in controlled tabs.
+- `sidePanel`: the optional chat panel next to the page.
 - `storage`: consent, settings, allowed and blocked sites, shortcuts, browser name, per-session approvals.
 - `alarms`: reconnect to the local helper if the connection drops.
 - Host permission `<all_urls>` and content scripts on all sites: the user can ask the agent to work on any website, so

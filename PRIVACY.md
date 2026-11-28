@@ -33,10 +33,28 @@ The TabRein developer receives none of this data. The extension and helper send 
 contain no analytics, telemetry or advertising. Web pages you or your agent visit, and uploads you ask for, are
 ordinary network traffic to those sites.
 
+## The chat side panel (optional)
+
+The panel is off until you accept its own notice. When you send a message, the helper starts the Devin CLI on your
+computer under your Devin account:
+
+- What you type, and what the agent reads with the browser tools, goes to Devin and from there to its AI model service
+  on the internet. It uses your Devin quota.
+- A tab is shared with the conversation only when you press **Share this tab**; its site is then allowed for that
+  conversation. Other sites ask as usual.
+- TabRein runs Devin with a separate configuration that allows only the browser tools. Devin's permission rules deny
+  running commands and changing files. A second check blocks reading your files, and the conversation is ended if
+  anything else runs. **These limits are enforced by Devin. If the file check failed or had a flaw, Devin could read
+  files your account can open, possibly including saved sign-in keys, before the conversation is ended.**
+- TabRein creates a private folder for each conversation (settings and temporary results, which can contain page
+  content) and removes it when the conversation ends. **The Devin CLI keeps its own logs and conversation history on
+  your computer** (under `~/.local/share/devin`); TabRein does not manage or delete them.
+
 ## What is stored on your computer
 
 - Extension storage (`chrome.storage.local`): your agreement, settings, lists of always-allowed and blocked sites, saved
-  shortcuts, and a random identifier and name for this browser profile.
+  shortcuts, whether the chat panel is on and which model it uses, and a random identifier and name for this browser
+  profile. Chat messages are shown in the panel only while it is open.
 - Session storage: which tab group belongs to which agent session and which sites you allowed or refused in it. Chrome
   clears it when the browser closes.
 - Memory only: console and network logs of controlled tabs (cleared when a tab moves to another domain or closes),

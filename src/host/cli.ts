@@ -6,6 +6,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NATIVE_HOST_NAME } from '../shared/protocol.js';
 import { VERSION } from '../shared/version.js';
+import { agentConfigFile, agentFactory } from './agent/factory.js';
+import { runGuard } from './agent/guard.js';
 import { BridgeClient, discoverSockets } from './bridgeClient.js';
 import { browserTargets, hostManifestPath, install, uninstall } from './install.js';
 import { createMcpServer, prepareArgs } from './mcpServer.js';
@@ -21,7 +23,7 @@ function mcpAddArgs(): string[] {
 }
 
 async function runMcp(): Promise<void> {
-  const bridge = new BridgeClient({ runDir: runDir(), sessionId: randomUUID(), client: process.env.TABREIN_CLIENT ?? 'devin', deviceId: process.env.TABREIN_BROWSER });
+  const bridge = new BridgeClient({ runDir: runDir(), sessionId: process.env.TABREIN_SESSION ?? randomUUID(), client: process.env.TABREIN_CLIENT ?? 'devin', deviceId: process.env.TABREIN_BROWSER, lockBrowser: process.env.TABREIN_LOCK_BROWSER === '1' });
   const server = createMcpServer(bridge, VERSION);
   await server.connect(new StdioServerTransport());
   const shutdown = () => {
@@ -45,7 +47,8 @@ async function runNativeHost(): Promise<void> {
     process.exit(1);
   });
   log(`native host start args=${JSON.stringify(process.argv.slice(3))}`);
-  const host = await startNativeHost({ input: process.stdin, output: process.stdout, runDir: runDir(), log });
+  const createAgent = agentFactory({ nodePath: process.execPath, cliPath, stateDirectory: stateDir(), runDirectory: runDir() }, log);
+  const host = await startNativeHost({ input: process.stdin, output: process.stdout, runDir: runDir(), log, createAgent });
   process.stdin.on('end', () => void host.close().then(() => process.exit(0)));
   process.on('SIGTERM', () => void host.close().then(() => process.exit(0)));
 }
@@ -53,6 +56,11 @@ async function runNativeHost(): Promise<void> {
 function runInstall(register: boolean, extraExtensionIds: string[]): void {
   if (!existsSync(extensionManifest)) throw new Error(`Extension not built: ${extensionManifest} missing. Run \`pnpm build\` first.`);
   const result = install({ cliPath, extensionManifestPath: extensionManifest, extraExtensionIds });
+  // Remember where Devin is for the side panel: Chrome starts the helper without the user's PATH.
+  try {
+    const devinPath = execFileSync('/bin/sh', ['-c', 'command -v devin'], { encoding: 'utf8' }).trim();
+    writeFileSync(agentConfigFile(stateDir()), `${JSON.stringify({ devinPath })}\n`, { mode: 0o600 });
+  } catch {}
   console.log(`Native host registered (${NATIVE_HOST_NAME}):`);
   for (const m of result.manifests) console.log(`  ${m}`);
   console.log(`Wrapper: ${result.wrapperPath}`);
@@ -144,6 +152,13 @@ async function main(): Promise<void> {
     return v;
   };
   switch (cmd) {
+    case 'guard': {
+      // The side panel agent's PreToolUse hook; see agent/lockdown.ts.
+      const { code, output } = runGuard(rest[0]);
+      process.stdout.write(output);
+      process.exitCode = code;
+      return;
+    }
     case 'mcp':
       return runMcp();
     case 'native-host':

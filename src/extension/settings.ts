@@ -11,9 +11,18 @@ export interface Settings {
   allowedHosts: string[];
   /** The version of the data-use disclosure the user agreed to; 0 means none. */
   consentVersion: number;
+  /** Agreement to the separate notice of the side panel chat (it starts an agent); 0 means off. */
+  chatConsentVersion: number;
+  /** Model for the side panel agent; empty means the Devin default. */
+  chatModel: string;
 }
 
-const DEFAULTS: Settings = { paused: false, blockedHosts: [], allowJavaScript: false, siteAccess: 'ask', allowedHosts: [], consentVersion: 0 };
+const DEFAULTS: Settings = { paused: false, blockedHosts: [], allowJavaScript: false, siteAccess: 'ask', allowedHosts: [], consentVersion: 0, chatConsentVersion: 0, chatModel: '' };
+
+/** Raise this when what the chat panel may do, or what it sends, changes. */
+export const CHAT_CONSENT_VERSION = 1;
+
+export const hasChatConsent = (s: Settings): boolean => s.chatConsentVersion >= CHAT_CONSENT_VERSION;
 
 /** Raise this whenever what is collected or where it goes changes: everyone is then asked again. */
 export const CONSENT_VERSION = 1;

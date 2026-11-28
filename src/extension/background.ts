@@ -1,4 +1,5 @@
 import { NATIVE_HOST_NAME, PROTOCOL_VERSION, chunkCollector, type ExtensionToHost, type HostToExtension } from '../shared/protocol.js';
+import { createChatRelay } from './chatRelay.js';
 import { clearRecording } from './gif.js';
 import { browserName, getIdentity, renameBrowser, type Identity } from './identity.js';
 import { showIndicator } from './indicator.js';
@@ -21,6 +22,11 @@ const running = new Map<number, AbortController>();
 const collect = chunkCollector();
 let retryDelay = 1000;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+const chats = createChatRelay({
+  send: (command) => post(command),
+  connected: () => state.connected,
+});
 
 function updateBadge() {
   const paused = pausedCache;
@@ -88,6 +94,9 @@ async function onHostMessage(msg: HostToExtension) {
       state.activeSessions.set(msg.sessionId, msg.client);
       updateBadge();
       break;
+    case 'chat_event':
+      chats.onEvent(msg.chatId, msg.event);
+      break;
     case 'connect_request':
       await openConnectWindow(msg.requestId);
       break;
@@ -135,6 +144,8 @@ function openPort() {
     for (const call of running.values()) call.abort();
     running.clear();
     port = null;
+    // The agents lived in the host that just went away.
+    chats.stopAll('The local helper disconnected, which ended the conversation.');
     updateBadge();
     scheduleReconnect();
   });
@@ -194,7 +205,10 @@ async function status(): Promise<PopupStatus> {
 async function changeSettings(patch: Partial<Settings>): Promise<void> {
   const s = await saveSettings(patch);
   pausedCache = s.paused;
-  if (s.paused) cancelRequests();
+  if (s.paused) {
+    cancelRequests();
+    chats.stopAll('Paused, which ended the conversation.');
+  }
   await cdp.applyPolicy(s);
   updateBadge();
 }
@@ -213,6 +227,7 @@ chrome.runtime.onMessage.addListener((req: PageRequest | { type: 'stop' }, sende
       if (req.accept) connect();
       else {
         // Withdrawing consent ends all control immediately.
+        chats.stopAll('TabRein was turned off.');
         cancelRequests();
         for (const call of running.values()) call.abort();
         await cdp.detachAll();
@@ -257,6 +272,15 @@ chrome.runtime.onMessage.addListener((req: PageRequest | { type: 'stop' }, sende
     sendResponse(await status());
   })();
   return true;
+});
+
+chrome.runtime.onConnect.addListener((panel) => {
+  // Only the extension's own side panel page may drive an agent; content scripts always carry a web page's URL.
+  if (panel.name !== 'sidepanel' || panel.sender?.id !== chrome.runtime.id || !panel.sender.url?.startsWith(chrome.runtime.getURL('sidepanel.html'))) {
+    panel.disconnect();
+    return;
+  }
+  chats.attach(panel);
 });
 
 chrome.windows.onRemoved.addListener(windowClosed);

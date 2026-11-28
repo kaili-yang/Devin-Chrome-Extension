@@ -13,6 +13,8 @@ import {
   type HostToClient,
   type HostToExtension,
 } from '../shared/protocol.js';
+import type { AgentFactory, ChatAgent } from './agent/factory.js';
+import type { ChatCommand } from '../shared/chat.js';
 import { encodeFrame, onFrames } from './framing.js';
 
 export interface NativeHostOptions {
@@ -21,7 +23,11 @@ export interface NativeHostOptions {
   runDir: string;
   pid?: number;
   log?: (line: string) => void;
+  /** Runs the side panel's agent. Only the extension, over native messaging, can ask for one. */
+  createAgent?: AgentFactory;
 }
+
+const MAX_CHATS = 3;
 
 interface Client {
   socket: Socket;
@@ -101,6 +107,34 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
     if (!client.socket.destroyed) client.socket.write(encodeFrame(msg));
   };
 
+  const chats = new Map<string, ChatAgent>();
+  const stopChats = () => {
+    for (const agent of [...chats.values()]) agent.stop();
+    chats.clear();
+  };
+
+  const handleChat = (msg: ChatCommand) => {
+    const { chatId } = msg;
+    const emit = (event: Parameters<Parameters<AgentFactory>[0]['onEvent']>[0]) => {
+      if (event.kind === 'ended') chats.delete(chatId);
+      toExtension({ type: 'chat_event', chatId, event });
+    };
+    if (msg.type === 'chat_start') {
+      if (chats.has(chatId)) return;
+      if (!opts.createAgent) return emit({ kind: 'ended', text: 'This helper cannot run the side panel agent.', error: true });
+      if (chats.size >= MAX_CHATS) return emit({ kind: 'ended', text: 'Too many conversations are open. Close one first.', error: true });
+      const agent = opts.createAgent({ chatId, deviceId: msg.deviceId, model: msg.model, onEvent: emit });
+      chats.set(chatId, agent);
+      void agent.start();
+      return;
+    }
+    const agent = chats.get(chatId);
+    if (!agent) return;
+    if (msg.type === 'chat_prompt') void agent.prompt(msg.text);
+    else if (msg.type === 'chat_cancel') agent.cancel();
+    else agent.stop();
+  };
+
   onFrames(
     opts.input,
     (raw) => {
@@ -115,6 +149,12 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
           break;
         case 'ping':
           toExtension({ type: 'pong' });
+          break;
+        case 'chat_start':
+        case 'chat_prompt':
+        case 'chat_cancel':
+        case 'chat_stop':
+          handleChat(msg);
           break;
         case 'connect_accept': {
           const waiting = connectRequests.get(msg.requestId);
@@ -234,6 +274,8 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
   log(`listening on ${socketPath}`);
 
   const close = async () => {
+    // No agent may outlive the browser that was showing it.
+    stopChats();
     for (const c of clients) c.socket.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     try {

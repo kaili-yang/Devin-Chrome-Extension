@@ -25,6 +25,8 @@ export interface BridgeClientOptions {
   /** deviceId of the browser to use, e.g. from TABREIN_BROWSER. */
   deviceId?: string;
   connectWaitMs?: number;
+  /** Stay on `deviceId`: listing and switching browsers are refused. */
+  lockBrowser?: boolean;
 }
 
 export const NOT_CONNECTED_MESSAGE =
@@ -161,6 +163,7 @@ export class BridgeClient {
   }
 
   private async browserTool(tool: string, args: Record<string, unknown>): Promise<ToolResult> {
+    if (this.opts.lockBrowser) return errorResult('This session is tied to the browser it was started from.');
     const browsers = await listBrowsers(discoverSockets(this.opts.runDir));
     if (!browsers.length) return errorResult(NOT_CONNECTED_MESSAGE);
     if (tool === 'list_connected_browsers') {

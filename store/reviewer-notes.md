@@ -29,3 +29,11 @@ Requires macOS or Linux, Node.js 22+, pnpm.
 8. javascript_tool is refused until "Allow JavaScript" is ticked in the popup.
 
 The `debugger` permission is what Chrome's "started debugging this browser" banner refers to.
+
+## Optional: chat side panel
+
+This part needs the Devin CLI and a Devin account, which the steps above do not. Without them the panel explains that
+the CLI was not found and nothing else is affected. With them: toolbar icon, **Open chat panel**, accept the notice,
+open any page, press **Share this tab**, and ask the agent to read it. The extension itself runs no remote code for the
+panel: it exchanges chat text with the local helper over native messaging, and the agent's browser actions go through
+the same fixed tools and approval rules described above.

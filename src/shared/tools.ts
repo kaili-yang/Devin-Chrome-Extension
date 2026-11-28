@@ -1,9 +1,8 @@
 import * as z from 'zod';
 
 /**
- * Agent-facing tool surface. Names and parameters deliberately follow the Claude in Chrome tool
- * set (navigate / computer / read_page / find / form_input …) so models that already know those
- * tools use these correctly without extra prompting.
+ * Agent-facing tool surface: a small set of browser tools (navigate / computer / read_page / find /
+ * form_input and others) with plain parameter names that agents can use without extra prompting.
  *
  * The same shapes are used by the MCP server (to advertise tools) and by the extension (to
  * validate incoming calls).

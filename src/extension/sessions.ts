@@ -56,6 +56,18 @@ async function setGroup(sessionId: string, groupId: number): Promise<void> {
   await saveMap(map);
 }
 
+/** Move a tab the user chose into the session's group, creating the group around it if there is none. */
+export async function adoptTab(sessionId: string, tab: chrome.tabs.Tab): Promise<void> {
+  const existing = await getGroup(sessionId);
+  if (existing !== null) {
+    await chrome.tabs.group({ tabIds: [tab.id!], groupId: existing });
+    return;
+  }
+  const groupId = await chrome.tabs.group({ tabIds: [tab.id!], createProperties: { windowId: tab.windowId } });
+  await chrome.tabGroups.update(groupId, { title: GROUP_TITLE, color: 'blue', collapsed: false });
+  await setGroup(sessionId, groupId);
+}
+
 /** Open a new window holding a fresh tab group for this session. */
 export async function createGroup(sessionId: string, url = 'about:blank'): Promise<chrome.tabs.Tab> {
   const win = await chrome.windows.create({ url, focused: true, type: 'normal' });

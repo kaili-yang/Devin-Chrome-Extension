@@ -11,6 +11,7 @@ function render(s: PopupStatus) {
   const status = $('status');
   const consented = hasConsent(s.settings);
   $('consent').hidden = consented;
+  $('chat').hidden = !consented;
   if (!consented) {
     status.className = 'status paused';
     status.textContent = 'Off: review how your data is used, then accept to turn TabRein on.';
@@ -63,6 +64,12 @@ function hostList(id: string): string[] {
   return hosts;
 }
 
+// sidePanel.open must run inside the click itself, so the window id is looked up beforehand.
+let windowId: number | undefined;
+void chrome.windows.getCurrent().then((w) => (windowId = w.id));
+$('chat').addEventListener('click', () => {
+  if (windowId !== undefined) void chrome.sidePanel.open({ windowId }).then(() => window.close());
+});
 $('consent').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') }));
 $('ask-sites').addEventListener('change', async () => {
   render(await send({ type: 'settings', patch: { siteAccess: $<HTMLInputElement>('ask-sites').checked ? 'ask' : 'all' } }));

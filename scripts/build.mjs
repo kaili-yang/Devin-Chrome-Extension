@@ -25,6 +25,7 @@ const configs = [
       connect: join(root, 'src/extension/connectPage.ts'),
       options: join(root, 'src/extension/options.ts'),
       onboarding: join(root, 'src/extension/onboarding.ts'),
+      sidepanel: join(root, 'src/extension/sidepanel.ts'),
     },
     outdir: outExt,
     format: 'esm',
