@@ -119,7 +119,7 @@ export class CdpManager {
   }
 
   ensure(tabId: number): Promise<void> {
-    if (this.policy.paused) return Promise.reject(new Error('The user has paused TabRein for Devin.'));
+    if (this.policy.paused) return Promise.reject(new Error('The user has paused Devin Chrome Extension.'));
     let p = this.attached.get(tabId);
     if (!p) {
       p = this.attach(tabId);
@@ -254,7 +254,7 @@ export class CdpManager {
         this.pushConsole(tabId, { level: 'info', text: `[${text}]`, time: Date.now() });
         this.notify(
           tabId,
-          accept ? text : `${text} — nothing was confirmed. If it should be, ask the user to pause TabRein for Devin in the popup and do this step themselves.`,
+          accept ? text : `${text} — nothing was confirmed. If it should be, ask the user to pause Devin Chrome Extension in the popup and do this step themselves.`,
         );
         void this.raw(tabId, 'Page.handleJavaScriptDialog', { accept }).catch(() => {});
         break;

@@ -24,7 +24,7 @@ export function findDevin(stateDirectory: string, env = process.env, home = home
   try {
     saved = (JSON.parse(readFileSync(agentConfigFile(stateDirectory), 'utf8')) as { devinPath?: string }).devinPath;
   } catch {}
-  const candidates = [env.TABREIN_DEVIN, saved, join(home, '.local/bin/devin'), '/usr/local/bin/devin', '/opt/homebrew/bin/devin'];
+  const candidates = [env.DEVIN_CHROME_EXT_DEVIN, saved, join(home, '.local/bin/devin'), '/usr/local/bin/devin', '/opt/homebrew/bin/devin'];
   return candidates.find((p): p is string => !!p && isAbsolute(p) && runnable(p)) ?? null;
 }
 
@@ -56,7 +56,7 @@ export function agentFactory(install: Installation, log: (line: string) => void)
       cancel: () => {},
       stop: () => {},
     });
-    if (!devinPath) return refuse('The Devin CLI was not found. Install it, then run the TabRein install command again.');
+    if (!devinPath) return refuse('The Devin CLI was not found. Install it, then run the Devin Chrome Extension install command again.');
     if (model && !isModelName(model)) return refuse('That model name is not valid.');
     return new AgentSession({
       agentDir: join(install.stateDirectory, 'agent'),
@@ -69,16 +69,16 @@ export function agentFactory(install: Installation, log: (line: string) => void)
         command: install.nodePath,
         args: [install.cliPath, 'mcp'],
         env: Object.entries({
-          TABREIN_STATE_DIR: install.stateDirectory,
-          TABREIN_RUN_DIR: install.runDirectory,
+          DEVIN_CHROME_EXT_STATE_DIR: install.stateDirectory,
+          DEVIN_CHROME_EXT_RUN_DIR: install.runDirectory,
           // The chat id is the browser session id, so the tab the user shares lands in the agent's group.
-          TABREIN_SESSION: chatId,
-          TABREIN_CLIENT: 'sidepanel',
+          DEVIN_CHROME_EXT_SESSION: chatId,
+          DEVIN_CHROME_EXT_CLIENT: 'sidepanel',
           // This browser only: the panel's agent may not reach into other profiles.
-          TABREIN_BROWSER: deviceId,
-          TABREIN_LOCK_BROWSER: '1',
+          DEVIN_CHROME_EXT_BROWSER: deviceId,
+          DEVIN_CHROME_EXT_LOCK_BROWSER: '1',
           // An empty folder: the panel's agent has nothing local to upload.
-          TABREIN_UPLOAD_DIRS: ws.workDir,
+          DEVIN_CHROME_EXT_UPLOAD_DIRS: ws.workDir,
         }).map(([name, value]) => ({ name, value })),
       }),
       onEvent,

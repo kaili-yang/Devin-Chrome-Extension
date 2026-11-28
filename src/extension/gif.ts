@@ -102,7 +102,7 @@ function draw(g: OffscreenCanvasRenderingContext2D, frame: Frame, scale: number,
     g.fillText(text, 16, height - 26);
   }
   if (options.showWatermark !== false) {
-    const mark = 'TabRein';
+    const mark = 'Devin Chrome Extension';
     const w = g.measureText(mark).width + 12;
     g.fillStyle = 'rgb(0 0 0 / 45%)';
     g.fillRect(width - w - 8, 8, w, 20);

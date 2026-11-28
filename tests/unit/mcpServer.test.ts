@@ -83,6 +83,6 @@ describe('file_upload limits', () => {
     expect(defaultUploadRoots({}, '/', '/home/u')).toEqual([]);
     expect(defaultUploadRoots({}, '/home/u', '/home/u')).toEqual([]);
     expect(defaultUploadRoots({}, '/home/u/project', '/home/u')).toEqual(['/home/u/project']);
-    expect(defaultUploadRoots({ TABREIN_UPLOAD_DIRS: '/a:/b:relative' }, '/', '/home/u')).toEqual(['/a', '/b']);
+    expect(defaultUploadRoots({ DEVIN_CHROME_EXT_UPLOAD_DIRS: '/a:/b:relative' }, '/', '/home/u')).toEqual(['/a', '/b']);
   });
 });

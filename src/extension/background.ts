@@ -34,7 +34,7 @@ function updateBadge() {
   void chrome.action.setBadgeText({ text });
   void chrome.action.setBadgeBackgroundColor({ color: !state.connected ? '#d93025' : paused ? '#f29900' : '#1a73e8' });
   void chrome.action.setTitle({
-    title: !state.connected ? 'TabRein for Devin — not connected' : paused ? 'TabRein for Devin — paused' : `TabRein for Devin — ${state.activeSessions.size} Devin session(s)`,
+    title: !state.connected ? 'Devin Chrome Extension — not connected' : paused ? 'Devin Chrome Extension — paused' : `Devin Chrome Extension — ${state.activeSessions.size} Devin session(s)`,
   });
 }
 
@@ -227,7 +227,7 @@ chrome.runtime.onMessage.addListener((req: PageRequest | { type: 'stop' }, sende
       if (req.accept) connect();
       else {
         // Withdrawing consent ends all control immediately.
-        chats.stopAll('TabRein was turned off.');
+        chats.stopAll('Devin Chrome Extension was turned off.');
         cancelRequests();
         for (const call of running.values()) call.abort();
         await cdp.detachAll();

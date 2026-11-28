@@ -62,7 +62,7 @@ export class AgentSession {
       await this.request('initialize', {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-        clientInfo: { name: 'tabrein-sidepanel', version: '1' },
+        clientInfo: { name: 'devin-chrome-extension-sidepanel', version: '1' },
       });
       const created = await this.request('session/new', { cwd: this.ws.workDir, mcpServers: [this.opts.mcpServer(this.ws)] });
       this.sessionKey = created.sessionId;

@@ -4,7 +4,7 @@
  */
 
 declare global {
-  var __tabreinClick: { seen: boolean } | undefined;
+  var __devinChromeExtClick: { seen: boolean } | undefined;
 }
 
 /**
@@ -29,7 +29,7 @@ export async function watchClick(tabId: number, x: number, y: number): Promise<(
       // Events inside a frame never reach this document.
       if (el && /^(IFRAME|FRAME|OBJECT|EMBED)$/.test(el.tagName)) return false;
       const state = { seen: false };
-      globalThis.__tabreinClick = state;
+      globalThis.__devinChromeExtClick = state;
       for (const type of ['pointerdown', 'mousedown']) {
         addEventListener(type, () => (state.seen = true), { capture: true, once: true });
       }
@@ -39,5 +39,5 @@ export async function watchClick(tabId: number, x: number, y: number): Promise<(
   );
   if (!armed) return async () => true;
   // undefined means a new document (the click navigated) or a page that can no longer be scripted.
-  return async () => (await run(() => globalThis.__tabreinClick?.seen, [])) !== false;
+  return async () => (await run(() => globalThis.__devinChromeExtClick?.seen, [])) !== false;
 }

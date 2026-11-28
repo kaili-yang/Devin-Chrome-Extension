@@ -10,17 +10,16 @@
 
 import type { ChatCommand, ChatNotice } from './chat.js';
 
-export const NATIVE_HOST_NAME = 'io.github.kaili_yang.tabrein';
+export const NATIVE_HOST_NAME = 'io.github.kaili_yang.devin_chrome_extension';
 /** Names used before the rename; install and uninstall remove their manifests. */
-export const LEGACY_HOST_NAMES = ['com.devin.chrome_bridge'] as const;
+export const LEGACY_HOST_NAMES = ['com.devin.chrome_bridge', 'io.github.kaili_yang.tabrein'] as const;
 export const PROTOCOL_VERSION = 3;
 
 /**
  * Ids the Chrome Web Store assigned to published builds. The store package drops the manifest `key`,
  * so its id differs from the unpacked one and the native host must allow it explicitly.
- * Fill this in after uploading the first draft.
  */
-export const STORE_EXTENSION_IDS: readonly string[] = [];
+export const STORE_EXTENSION_IDS: readonly string[] = ['jkkbjjckalbkchkgkjmbnggengbhjihl'];
 
 /** Chrome rejects native-host → extension messages larger than 1 MB, so bigger calls are sent in pieces. */
 export const MAX_HOST_TO_EXTENSION_BYTES = 1024 * 1024;

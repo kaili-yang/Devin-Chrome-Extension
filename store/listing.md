@@ -2,7 +2,7 @@
 
 ## Store listing
 
-**Name:** TabRein for Devin (from manifest)
+**Name:** Devin Chrome Extension (from manifest)
 
 **Summary (from manifest):** Let your local Devin agent read pages, click, type and fill forms in your browser. Unofficial; not affiliated with Cognition.
 
@@ -12,11 +12,11 @@
 
 **Description:**
 
-TabRein for Devin lets the Devin agent running on your computer use your browser: test the web app you are building,
+Devin Chrome Extension lets the Devin agent running on your computer use your browser: test the web app you are building,
 fill in forms, look things up on sites you are signed in to, and debug pages with screenshots, console and network logs.
 
-TabRein is an independent open-source project. It is not made, endorsed or supported by Cognition, the maker of Devin.
-"Devin" is used only to say which agent it works with.
+Devin Chrome Extension is an independent open-source project. It is not made, endorsed or supported by Cognition (the maker of Devin)
+or Google (the maker of Chrome). "Devin" and "Chrome" say which agent and browser it works with.
 
 REQUIRES A LOCAL HELPER (macOS or Linux, Node.js 22+)
 The extension does nothing on its own. Install the open-source helper from the homepage:
@@ -25,9 +25,9 @@ pnpm install && pnpm build
 node dist/host/cli.js install --register --extension-id <the id shown on the extension's setup page>
 
 YOUR DATA
-When the agent uses a tab, TabRein reads page content, screenshots, addresses, console and network logs, and passes
+When the agent uses a tab, Devin Chrome Extension reads page content, screenshots, addresses, console and network logs, and passes
 them through the local helper to the agent. The agent normally sends what it reads to its AI model service on the
-internet. The TabRein developer receives nothing. You must accept this in the extension before it turns on.
+internet. The Devin Chrome Extension developer receives nothing. You must accept this in the extension before it turns on.
 
 CHAT SIDE PANEL (optional, off until you turn it on)
 Chat with Devin next to the page and share the current tab with one click. It starts the Devin CLI on your computer,
@@ -43,7 +43,7 @@ WHAT YOUR AGENT CAN DO
 • Work with the browser profile you choose when several are connected
 
 YOU STAY IN CONTROL
-• The agent works only in its own "TabRein" tab group (those tabs share your sign-ins)
+• The agent works only in its own "Devin Chrome Extension" tab group (those tabs share your sign-ins)
 • You are asked before it uses a new website
 • A bar on the page shows when it is in control, with a Stop button
 • Pause and Blocked sites in the popup

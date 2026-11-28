@@ -11,14 +11,14 @@ Requires macOS or Linux, Node.js 22+, pnpm.
        node dist/host/cli.js install --extension-id <extension id>
 
 3. Before agreeing, nothing connects: `node dist/host/cli.js doctor` reports that no helper is running.
-4. Click "I agree, turn TabRein on", then run `node dist/host/cli.js doctor`; every check should pass.
+4. Click "I agree, turn Devin Chrome Extension on", then run `node dist/host/cli.js doctor`; every check should pass.
    (If not, restart Chrome.)
 5. Run:
 
        node dist/host/cli.js call navigate '{"url":"https://example.com"}'
 
    A window asks whether the site may be used. Choose **Always allow this site** (each terminal command is its own
-   session, so "this session" lasts for one command). A tab opens in a blue "TabRein" tab group.
+   session, so "this session" lasts for one command). A tab opens in a blue "Devin Chrome Extension" tab group.
 6. Note the tabId printed, then run:
 
        node dist/host/cli.js call computer '{"action":"screenshot","tabId":<tabId>}' --out shot.jpg

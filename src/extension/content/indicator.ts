@@ -10,11 +10,11 @@ export interface Indicator {
 }
 
 declare global {
-  var __tabreinIndicator: Indicator | undefined;
+  var __devinChromeExtIndicator: Indicator | undefined;
 }
 
 function mount(): HTMLElement {
-  const host = document.createElement('tabrein-indicator');
+  const host = document.createElement('devin-chrome-extension-indicator');
   host.setAttribute('aria-hidden', 'true');
   const root = host.attachShadow({ mode: 'closed' });
   // Built with DOM calls and a constructed stylesheet so that page CSP and Trusted Types do not apply.
@@ -59,4 +59,4 @@ function create(): Indicator {
   };
 }
 
-globalThis.__tabreinIndicator ??= create();
+globalThis.__devinChromeExtIndicator ??= create();

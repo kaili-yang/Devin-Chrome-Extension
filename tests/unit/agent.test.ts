@@ -25,8 +25,8 @@ describe('allow rule', () => {
   writeFileSync(`${tmp}-sibling/a.txt`, 'x');
 
   it('lets through the browser tools and Devin reading back its own overflow files', () => {
-    expect(isAllowedCall('mcp__tabrein__navigate', {}, tmp)).toBe(true);
-    expect(isAllowedCall('mcp_list_tools', { server_name: 'tabrein' }, tmp)).toBe(true);
+    expect(isAllowedCall('mcp__devin-chrome-extension__navigate', {}, tmp)).toBe(true);
+    expect(isAllowedCall('mcp_list_tools', { server_name: 'devin-chrome-extension' }, tmp)).toBe(true);
     expect(isAllowedCall('read', { file_path: join(tmp, 'devin-overflows-501/content.txt') }, tmp)).toBe(true);
   });
 
@@ -44,8 +44,8 @@ describe('allow rule', () => {
 
   it('refuses every other tool, other MCP servers and unnamed calls', () => {
     for (const [name, input] of [
-      ['exec', {}], ['edit', {}], ['grep', {}], ['request_scope', {}], ['mcp_read_resource', { server_name: 'tabrein' }],
-      ['mcp_call_tool', { server_name: 'other' }], ['mcp_list_tools', {}], ['mcp__other__tool', {}], ['mcp__tabrein_evil__x', {}], [undefined, {}],
+      ['exec', {}], ['edit', {}], ['grep', {}], ['request_scope', {}], ['mcp_read_resource', { server_name: 'devin-chrome-extension' }],
+      ['mcp_call_tool', { server_name: 'other' }], ['mcp_list_tools', {}], ['mcp__other__tool', {}], ['mcp__devin-chrome-extension_evil__x', {}], [undefined, {}],
     ] as const) {
       expect(isAllowedCall(name, input, tmp), String(name)).toBe(false);
     }
@@ -53,9 +53,9 @@ describe('allow rule', () => {
 
   it('blocks when anything about the hook input is wrong', () => {
     for (const stdin of ['', 'not json', '{}', '{"tool_name":"exec"}']) expect(runGuard(tmp, () => stdin).code).toBe(2);
-    expect(runGuard(undefined, () => '{"tool_name":"mcp__tabrein__find"}').code).toBe(2);
+    expect(runGuard(undefined, () => '{"tool_name":"mcp__devin-chrome-extension__find"}').code).toBe(2);
     expect(runGuard(tmp, () => { throw new Error('closed'); }).code).toBe(2);
-    expect(runGuard(tmp, () => '{"tool_name":"mcp__tabrein__find"}').code).toBe(0);
+    expect(runGuard(tmp, () => '{"tool_name":"mcp__devin-chrome-extension__find"}').code).toBe(0);
   });
 });
 
@@ -96,7 +96,7 @@ describe('session workspace', () => {
     const dir = temp();
     const ws = createWorkspace(dir, ID, (t) => ['/bin/echo', t]);
     const config = JSON.parse(readFileSync(join(ws.configHome, 'devin/config.json'), 'utf8'));
-    expect(config.permissions.allow).toEqual(['mcp__tabrein__*', `Read(${ws.tempDir}/**)`]);
+    expect(config.permissions.allow).toEqual(['mcp__devin-chrome-extension__*', `Read(${ws.tempDir}/**)`]);
     expect(config.permissions.deny).toEqual(expect.arrayContaining(['exec', 'edit', 'write', 'grep', 'glob', 'webfetch', 'run_subagent']));
     expect(Object.values(config.read_config_from).every((v) => v === false)).toBe(true);
     expect(config.hooks.PreToolUse[0].matcher).toBe('');
@@ -115,7 +115,7 @@ describe('session workspace', () => {
       writeFileSync(path, body);
       return () => [process.execPath, path];
     };
-    const good = guardFrom("import {readFileSync} from 'node:fs'; const i = JSON.parse(readFileSync(0,'utf8')); process.exit(i.tool_name.startsWith('mcp__tabrein__') ? 0 : 2)");
+    const good = guardFrom("import {readFileSync} from 'node:fs'; const i = JSON.parse(readFileSync(0,'utf8')); process.exit(i.tool_name.startsWith('mcp__devin-chrome-extension__') ? 0 : 2)");
     await expect(preflight(createWorkspace(temp(), ID, good))).resolves.toBeUndefined();
     await expect(preflight(createWorkspace(temp(), ID, guardFrom('process.exit(0)')))).rejects.toThrow(/not started/);
     await expect(preflight(createWorkspace(temp(), ID, () => ['/nonexistent']))).rejects.toThrow(/not started/);
@@ -147,13 +147,13 @@ async function startSession(over: Partial<AgentOptions> = {}) {
   const spawned: Array<{ command: string; args: string[]; options: { cwd: string; env: NodeJS.ProcessEnv } }> = [];
   const agentDir = temp();
   const guardPath = join(temp(), 'g.mjs');
-  writeFileSync(guardPath, "import {readFileSync} from 'node:fs'; const i = JSON.parse(readFileSync(0,'utf8')); process.exit(i.tool_name.startsWith('mcp__tabrein__') ? 0 : 2)");
+  writeFileSync(guardPath, "import {readFileSync} from 'node:fs'; const i = JSON.parse(readFileSync(0,'utf8')); process.exit(i.tool_name.startsWith('mcp__devin-chrome-extension__') ? 0 : 2)");
   const session = new AgentSession({
     agentDir,
     sessionId: ID,
     devinPath: '/x/devin',
     guardArgv: () => [process.execPath, guardPath],
-    mcpServer: () => ({ name: 'tabrein', command: 'node', args: [], env: [] }),
+    mcpServer: () => ({ name: 'devin-chrome-extension', command: 'node', args: [], env: [] }),
     onEvent: (e) => events.push(e),
     spawnAgent: (command, args, options) => {
       spawned.push({ command, args, options });
@@ -172,14 +172,14 @@ const toolUpdate = (id: string, name: string | undefined, status: string, rawInp
 
 describe('agent session', () => {
   it('starts Devin with a private config and temp folder, offering no files or terminal', async () => {
-    process.env.TABREIN_LEAK_CHECK = 'should not reach the agent';
+    process.env.DEVIN_CHROME_EXT_LEAK_CHECK = 'should not reach the agent';
     const { devin, spawned, events, session } = await startSession({ model: 'swe-2' });
-    delete process.env.TABREIN_LEAK_CHECK;
+    delete process.env.DEVIN_CHROME_EXT_LEAK_CHECK;
     expect(spawned[0]!.args).toEqual(['acp', '--model', 'swe-2']);
     const env = spawned[0]!.options.env;
     expect(env.XDG_CONFIG_HOME).toContain(`${ID}/config`);
     expect(env.TMPDIR).toContain(`${ID}/tmp`);
-    expect(env.TABREIN_LEAK_CHECK).toBeUndefined();
+    expect(env.DEVIN_CHROME_EXT_LEAK_CHECK).toBeUndefined();
     expect(devin.received[0].params.clientCapabilities).toEqual({ fs: { readTextFile: false, writeTextFile: false }, terminal: false });
     expect(events).toContainEqual({ kind: 'ready', model: 'swe-2' });
     session.stop();
@@ -189,7 +189,7 @@ describe('agent session', () => {
     const { session, devin, events, settle } = await startSession();
     const turn = session.prompt('hi');
     devin.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'hello' } });
-    devin.update(toolUpdate('1', 'mcp__tabrein__navigate', 'completed', {}, 'Called navigate'));
+    devin.update(toolUpdate('1', 'mcp__devin-chrome-extension__navigate', 'completed', {}, 'Called navigate'));
     devin.say({ id: 99, method: 'session/request_permission', params: { toolCall: { title: 'Run rm' }, options: [{ optionId: 'y', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }] } });
     devin.say({ id: 100, method: 'fs/read_text_file', params: { path: '/etc/passwd' } });
     await settle();

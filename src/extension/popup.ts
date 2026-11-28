@@ -14,7 +14,7 @@ function render(s: PopupStatus) {
   $('chat').hidden = !consented;
   if (!consented) {
     status.className = 'status paused';
-    status.textContent = 'Off: review how your data is used, then accept to turn TabRein on.';
+    status.textContent = 'Off: review how your data is used, then accept to turn Devin Chrome Extension on.';
   } else if (!s.connected) {
     status.className = 'status bad';
     status.innerHTML = '';

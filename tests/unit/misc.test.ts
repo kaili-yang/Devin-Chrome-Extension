@@ -55,7 +55,7 @@ describe('install', () => {
     const r = install({ cliPath: "/opt/it's here/cli.js", extensionManifestPath: manifestPath, nodePath: '/usr/bin/node', home, os: 'darwin', stateDirectory: state });
     expect(r.manifests).toHaveLength(2);
     const m = JSON.parse(readFileSync(r.manifests[0]!, 'utf8'));
-    expect(m).toMatchObject({ name: NATIVE_HOST_NAME, type: 'stdio', path: join(state, 'native-host'), allowed_origins: ['chrome-extension://nilneddnppfiiemdobniijeookebeflm/'] });
+    expect(m).toMatchObject({ name: NATIVE_HOST_NAME, type: 'stdio', path: join(state, 'native-host'), allowed_origins: ['chrome-extension://nilneddnppfiiemdobniijeookebeflm/', 'chrome-extension://jkkbjjckalbkchkgkjmbnggengbhjihl/'] });
     const wrapper = readFileSync(r.wrapperPath, 'utf8');
     expect(wrapper).toContain(`'/opt/it'\\''s here/cli.js' native-host`);
     expect(statSync(r.wrapperPath).mode & 0o111).toBeTruthy();
@@ -69,6 +69,8 @@ describe('install', () => {
     const r = install({ ...base, extraExtensionIds: [store] });
     expect(JSON.parse(readFileSync(r.manifests[0]!, 'utf8')).allowed_origins).toEqual([
       'chrome-extension://nilneddnppfiiemdobniijeookebeflm/',
+      // The published store id is always allowed.
+      'chrome-extension://jkkbjjckalbkchkgkjmbnggengbhjihl/',
       `chrome-extension://${store}/`,
     ]);
     expect(() => install({ ...base, extraExtensionIds: ['*'] })).toThrow(/Invalid extension id/);

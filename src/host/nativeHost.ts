@@ -95,7 +95,7 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
   const mismatch = (who: string, theirs: number) =>
     errorResult(
       `Version mismatch: the ${who} speaks protocol ${theirs}, this native host speaks ${PROTOCOL_VERSION}. ` +
-        'Update the older side (extension or local tabrein helper), then restart Chrome and Devin.',
+        'Update the older side (extension or local devin-chrome-extension helper), then restart Chrome and Devin.',
     );
   const clients = new Set<Client>();
   const pending = new Map<number, Pending>();

@@ -4,7 +4,7 @@ import type { ContentBlock, ToolResult } from '../shared/protocol.js';
 import { stateDir } from './paths.js';
 
 export function outputDir(env = process.env): string {
-  return env.TABREIN_OUTPUT_DIR ?? join(stateDir(), 'outputs');
+  return env.DEVIN_CHROME_EXT_OUTPUT_DIR ?? join(stateDir(), 'outputs');
 }
 
 /** A bare file name with the given extension: the agent never chooses the folder. */

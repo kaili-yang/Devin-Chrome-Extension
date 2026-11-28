@@ -96,7 +96,7 @@ export function install(opts: InstallOptions): InstallResult {
 
   const hostManifest = {
     name: NATIVE_HOST_NAME,
-    description: 'TabRein for Devin native messaging host',
+    description: 'Devin Chrome Extension native messaging host',
     path: wrapperPath,
     type: 'stdio',
     allowed_origins: allowedIds.map((id) => `chrome-extension://${id}/`),

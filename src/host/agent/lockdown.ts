@@ -62,7 +62,7 @@ function sessionRoot(agentDir: string, sessionId: string): string {
   return join(agentDir, 'sessions', sessionId);
 }
 
-/** `guardArgv(tempDir)` is the command that implements the allow rule (normally `tabrein guard <tempDir>`). */
+/** `guardArgv(tempDir)` is the command that implements the allow rule (normally `devin-chrome-extension guard <tempDir>`). */
 export function createWorkspace(agentDir: string, sessionId: string, guardArgv: (tempDir: string) => string[]): Workspace {
   const root = sessionRoot(agentDir, sessionId);
   for (const sub of ['config/devin', 'tmp', 'work']) mkdirSync(join(root, sub), { recursive: true, mode: 0o700 });

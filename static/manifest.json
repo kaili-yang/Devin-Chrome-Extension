@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "TabRein for Devin",
-  "short_name": "TabRein",
+  "name": "Devin Chrome Extension",
+  "short_name": "Devin Chrome",
   "version": "0.1.0",
   "description": "Let your local Devin agent read pages, click, type and fill forms in your browser. Unofficial; not affiliated with Cognition.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp3RtK+KwYjQGX0ceuC2F8GrL1j5GbAVtjvDTcvf+Th6yZMfwkCg9r3V3lBw+rn+TbUpGEWBm4nqsjZrpTcMbnZlhI5ZxQaRs+GhgKwYj8Tg/mFpMHzCqOGloWeK9izpAQdT5wI4oj/JaoCqt7O5BSGHtC7zDSmIqF42FnBEtgIwrZ49HVDdB77S5iKjjy22PfUheGZXWmd0FIkWDyomweF6FrzwNTsAQrl/3kn0tgCCCcU+I0rcBbedZ/UX172DtLMq1ypBbbYnPA522PqqRfw15/ZOKXjuBaYiuk5MBgWJ6PNFN4aRzNQ0S/QTL+j7tIlrB0cAie7u1ONRgknHn7QIDAQAB",
@@ -12,7 +12,7 @@
   },
   "options_page": "options.html",
   "action": {
-    "default_title": "TabRein for Devin",
+    "default_title": "Devin Chrome Extension",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

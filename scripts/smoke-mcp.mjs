@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const url = process.argv[2] ?? 'https://example.com';
-// Pass the whole environment: by default the SDK drops variables such as TABREIN_RUN_DIR.
+// Pass the whole environment: by default the SDK drops variables such as DEVIN_CHROME_EXT_RUN_DIR.
 const client = new Client({ name: 'smoke', version: '0' });
 await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(root, 'dist/host/cli.js'), 'mcp'], env: process.env, stderr: 'inherit' }));
 

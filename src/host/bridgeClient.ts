@@ -22,7 +22,7 @@ export interface BridgeClientOptions {
   /** Explicit socket path; skips discovery. */
   socketPath?: string;
   timeoutMs?: number;
-  /** deviceId of the browser to use, e.g. from TABREIN_BROWSER. */
+  /** deviceId of the browser to use, e.g. from DEVIN_CHROME_EXT_BROWSER. */
   deviceId?: string;
   connectWaitMs?: number;
   /** Stay on `deviceId`: listing and switching browsers are refused. */
@@ -30,8 +30,8 @@ export interface BridgeClientOptions {
 }
 
 export const NOT_CONNECTED_MESSAGE =
-  'TabRein for Devin is not connected. Make sure Chrome is running with the "TabRein for Devin" extension enabled ' +
-  '(click its toolbar icon to check the status), then retry. Diagnose with `tabrein doctor`.';
+  'Devin Chrome Extension is not connected. Make sure Chrome is running with the "Devin Chrome Extension" extension enabled ' +
+  '(click its toolbar icon to check the status), then retry. Diagnose with `devin-chrome-extension doctor`.';
 
 interface Connection {
   socket: Socket;

@@ -1,15 +1,15 @@
 /**
- * What the side panel agent may do: use the TabRein browser tools, and read back large tool results that Devin
+ * What the side panel agent may do: use the Devin Chrome Extension browser tools, and read back large tool results that Devin
  * itself wrote into the session's private temp folder. Everything else is refused.
  *
- * The same rule is applied twice: before a call, by the PreToolUse hook (`tabrein guard`), and after it, by the
+ * The same rule is applied twice: before a call, by the PreToolUse hook (`devin-chrome-extension guard`), and after it, by the
  * session watchdog, which ends the agent if anything outside the rule ever ran.
  */
 
 import { readFileSync, realpathSync } from 'node:fs';
 import { sep } from 'node:path';
 
-export const MCP_SERVER_NAME = 'tabrein';
+export const MCP_SERVER_NAME = 'devin-chrome-extension';
 
 export function isAllowedCall(name: unknown, args: unknown, tempDir: string): boolean {
   if (typeof name !== 'string') return false;
@@ -28,7 +28,7 @@ export function isAllowedCall(name: unknown, args: unknown, tempDir: string): bo
   return false;
 }
 
-export const BLOCK_REASON = 'Only the TabRein browser tools are available in this session.';
+export const BLOCK_REASON = 'Only the Devin Chrome Extension browser tools are available in this session.';
 
 /** The hook body: exit code 0 lets the call run, 2 blocks it. Any failure blocks. */
 export function runGuard(tempDir: string | undefined, stdin: () => string = () => readFileSync(0, 'utf8')): { code: 0 | 2; output: string } {

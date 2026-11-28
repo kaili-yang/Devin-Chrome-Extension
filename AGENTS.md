@@ -1,4 +1,4 @@
-# TabRein for Devin
+# Devin Chrome Extension
 
 Chrome extension + MCP server that lets a local Devin agent control the user's Chrome. Unofficial: never present it as a Cognition product. See README.md for architecture.
 
@@ -11,9 +11,9 @@ Chrome extension + MCP server that lets a local Devin agent control the user's C
 ## Commands
 - `pnpm test` / `pnpm typecheck` / `pnpm build`. Run all three before finishing a change.
 - CDP acknowledges mouse events the page never receives. On hidden pages each event takes ~5 s without `Emulation.setFocusEmulationEnabled`; `delivery.ts` confirms clicks.
-- Live check: `pnpm build && node scripts/dev-chrome.mjs --port 9333` (background; set `TABREIN_HOST_MANIFEST` and `TABREIN_STATE_DIR` to keep tests away from the user's own registration; accept the data use notice in that profile), then `node scripts/smoke-mcp.mjs` or `node dist/host/cli.js call <tool> '<json>'` (`TABREIN_SESSION=<id>` keeps one tab group across calls).
+- Live check: `pnpm build && node scripts/dev-chrome.mjs --port 9333` (background; set `DEVIN_CHROME_EXT_HOST_MANIFEST` and `DEVIN_CHROME_EXT_STATE_DIR` to keep tests away from the user's own registration; accept the data use notice in that profile), then `node scripts/smoke-mcp.mjs` or `node dist/host/cli.js call <tool> '<json>'` (`DEVIN_CHROME_EXT_SESSION=<id>` keeps one tab group across calls).
 - Restart dev-chrome after each build and use a fresh profile: reusing one can keep a stale service worker.
-- Native host log: `~/.local/state/tabrein/native-host.log`.
+- Native host log: `~/.local/state/devin-chrome-extension/native-host.log`.
 
 ## Conventions / gotchas
 - Native host stdout is the native-messaging channel: never `console.log` in the native-host path.
@@ -25,7 +25,7 @@ Chrome extension + MCP server that lets a local Devin agent control the user's C
 - Only `alert` dialogs may be accepted automatically.
 - Site approval lives in `permissions.ts`: anything that is not an explicit allow must refuse. A new tool that returns page data goes in `returnsPageData` (tools.ts) so its result is re-checked.
 - Only extension pages may send settings or approval messages (`background.ts` checks `sender.url`); the in-page bar may send only `stop`.
-- Live checks of approval: `*.localhost` never asks. `tabrein call` is one session per command; use a long-lived MCP client to test session grants.
+- Live checks of approval: `*.localhost` never asks. `devin-chrome-extension call` is one session per command; use a long-lived MCP client to test session grants.
 - Write original code, prompts and artwork; never copy them from other products.
 - Data handling changes need a new `CONSENT_VERSION` (settings.ts), and matching updates to onboarding.html, PRIVACY.md and store/listing.md.
 - Content scripts are on every page: they must stay dormant until the service worker calls them.

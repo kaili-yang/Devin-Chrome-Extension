@@ -1,8 +1,8 @@
 {
-  "name": "tabrein",
+  "name": "devin-chrome-extension",
   "version": "0.1.0",
   "private": true,
-  "description": "TabRein for Devin: let your local Devin agent use your Chrome through an MCP server and a browser extension (unofficial)",
+  "description": "Devin Chrome Extension: let your local Devin agent use your Chrome through an MCP server and a browser extension (unofficial)",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@11.13.1",
@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "bin": {
-    "tabrein": "./dist/host/cli.js"
+    "devin-chrome-extension": "./dist/host/cli.js"
   },
   "scripts": {
     "build": "node scripts/build.mjs",

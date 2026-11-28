@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>TabRein chat</title>
+    <title>Devin Chrome Extension chat</title>
     <style>
       :root { color-scheme: light dark; font: 13px/1.5 system-ui, -apple-system, sans-serif; }
       [hidden] { display: none !important; }
@@ -33,7 +33,7 @@
   </head>
   <body>
     <header>
-      <strong>TabRein for Devin</strong>
+      <strong>Devin Chrome Extension</strong>
       <span id="model-name" class="muted"></span>
       <button id="new" title="End this conversation and start over">New chat</button>
     </header>
@@ -43,7 +43,7 @@
       <div id="gate-chat" hidden>
         <p>The chat panel starts the <strong>Devin CLI on this computer</strong>, signed in with your Devin account. It uses your Devin quota.</p>
         <p><strong>What is sent:</strong> what you type, and everything the agent reads with the browser tools (page text, screenshots, addresses, logs). Devin sends it to its AI model service on the internet. The Devin CLI also keeps its own logs and conversation history on this computer.</p>
-        <p><strong>What limits it:</strong> TabRein starts Devin with its own settings that allow only the browser tools. Running commands and changing files is denied by Devin's permission rules. A second check blocks reading your files, and the conversation is ended if anything else ever runs.</p>
+        <p><strong>What limits it:</strong> Devin Chrome Extension starts Devin with its own settings that allow only the browser tools. Running commands and changing files is denied by Devin's permission rules. A second check blocks reading your files, and the conversation is ended if anything else ever runs.</p>
         <p><strong>What can still go wrong:</strong> these limits are enforced by Devin itself. If the file check failed or had a flaw, Devin could read files your account can open, possibly including saved sign-in keys, before the conversation is ended. A malicious web page could try to trick the agent into that. Use the panel on sites you trust.</p>
         <button id="accept-chat" class="primary">I understand, turn on the chat panel</button>
       </div>

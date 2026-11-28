@@ -36,10 +36,10 @@ function render(state: PanelState) {
   $('gate-chat').hidden = state.blocked !== 'chat_consent';
   $('gate-setup').hidden = state.blocked !== 'consent' && state.blocked !== 'disconnected';
   const titles = {
-    consent: ['TabRein is off', 'Review how your data is used and accept it first.'],
+    consent: ['Devin Chrome Extension is off', 'Review how your data is used and accept it first.'],
     chat_consent: ['Before you use the chat panel', ''],
-    paused: ['Paused', 'Resume from the TabRein toolbar popup.'],
-    disconnected: ['Local helper not connected', 'The chat panel needs the TabRein helper on this computer.'],
+    paused: ['Paused', 'Resume from the Devin Chrome Extension toolbar popup.'],
+    disconnected: ['Local helper not connected', 'The chat panel needs the Devin Chrome Extension helper on this computer.'],
   } as const;
   if (state.blocked) {
     const [title, text] = titles[state.blocked];

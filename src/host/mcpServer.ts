@@ -36,11 +36,11 @@ class UserError extends Error {}
 
 /**
  * Folders file_upload may read from. A page can talk the agent into uploading things, so this is the
- * working directory unless TABREIN_UPLOAD_DIRS says otherwise. A working directory of "/" or the
+ * working directory unless DEVIN_CHROME_EXT_UPLOAD_DIRS says otherwise. A working directory of "/" or the
  * home folder is too broad to count.
  */
 export function defaultUploadRoots(env = process.env, cwd = process.cwd(), home = homedir()): string[] {
-  if (env.TABREIN_UPLOAD_DIRS) return env.TABREIN_UPLOAD_DIRS.split(delimiter).filter(isAbsolute);
+  if (env.DEVIN_CHROME_EXT_UPLOAD_DIRS) return env.DEVIN_CHROME_EXT_UPLOAD_DIRS.split(delimiter).filter(isAbsolute);
   const dir = resolve(cwd);
   return dir === parse(dir).root || dir === resolve(home) ? [] : [dir];
 }
@@ -63,7 +63,7 @@ async function allowedFile(path: string, roots: string[]): Promise<string> {
   }
   throw new UserError(
     `file_upload may only read from ${roots.length ? roots.join(', ') : 'folders the user allows (none right now)'}: ${path}. ` +
-      'Ask the user to copy the file there, or to set TABREIN_UPLOAD_DIRS for the MCP server.',
+      'Ask the user to copy the file there, or to set DEVIN_CHROME_EXT_UPLOAD_DIRS for the MCP server.',
   );
 }
 
@@ -99,7 +99,7 @@ export async function prepareArgs(tool: string, args: Record<string, unknown>, r
 
 export function createMcpServer(caller: ToolCaller, version: string, uploadRoots = defaultUploadRoots(), outputs = outputDir()): McpServer {
   const server = new McpServer(
-    { name: 'tabrein', version },
+    { name: 'devin-chrome-extension', version },
     {
       instructions:
         'Browser automation in the user\'s own Chrome (shares their logins). Start with tabs_context_mcp (createIfEmpty: true), ' +

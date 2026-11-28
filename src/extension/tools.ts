@@ -54,7 +54,7 @@ async function page<K extends keyof A11yApi>(tabId: number, method: K, ...args: 
     const [res] = await chrome.scripting.executeScript({
       target: { tabId },
       func: (m: string, a: unknown[]) => {
-        const api = (globalThis as unknown as { __tabrein: Record<string, (...x: unknown[]) => unknown> }).__tabrein;
+        const api = (globalThis as unknown as { __devinChromeExt: Record<string, (...x: unknown[]) => unknown> }).__devinChromeExt;
         return api[m]!(...a);
       },
       args: [method, args as unknown[]],
@@ -105,7 +105,7 @@ async function checkBlocked(url: string | undefined): Promise<void> {
 
 /** Refuse destinations Devin may not use. Local files cannot be covered by the blocked-sites list. */
 async function checkUrl(url: string | undefined): Promise<void> {
-  if (url && /^(view-source:)?file:/i.test(url)) throw new ToolError('TabRein for Devin does not open local file:// pages. Serve the file over http://localhost instead.');
+  if (url && /^(view-source:)?file:/i.test(url)) throw new ToolError('Devin Chrome Extension does not open local file:// pages. Serve the file over http://localhost instead.');
   await checkBlocked(url);
 }
 
@@ -384,7 +384,7 @@ const handlers: { [K in ToolName]: Handler<K> } = {
       return textResult('This session has no tab group yet. Call tabs_context_mcp with createIfEmpty: true, or navigate to a URL (a tab group is opened automatically).');
     }
     const tabs = await groupTabs(groupId);
-    return textResult(`Tabs in this session's "TabRein" tab group (only these can be controlled):\n${(await Promise.all(tabs.map((t) => describeAllowed(ctx, t)))).join('\n')}`);
+    return textResult(`Tabs in this session's "Devin Chrome Extension" tab group (only these can be controlled):\n${(await Promise.all(tabs.map((t) => describeAllowed(ctx, t)))).join('\n')}`);
   },
 
   async tabs_create_mcp(args, ctx) {
@@ -636,12 +636,12 @@ const schemas = Object.fromEntries(
 export async function dispatch(tool: string, rawArgs: Record<string, unknown>, ctx: ToolContext): Promise<ToolResult> {
   if (!(tool in handlers)) return errorResult(`Unknown tool: ${tool}`);
   const settings = await getSettings();
-  if (!hasConsent(settings)) return errorResult('The user has not accepted the data use notice of TabRein for Devin yet. Ask them to open the extension and review it.');
-  if (settings.paused) return errorResult('The user has paused TabRein for Devin. Ask the user to resume it from the extension popup.');
+  if (!hasConsent(settings)) return errorResult('The user has not accepted the data use notice of Devin Chrome Extension yet. Ask them to open the extension and review it.');
+  if (settings.paused) return errorResult('The user has paused Devin Chrome Extension. Ask the user to resume it from the extension popup.');
   const parsed = schemas[tool as ToolName].safeParse(rawArgs ?? {});
   if (!parsed.success) return errorResult(`Invalid arguments for ${tool}: ${parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')}`);
   if (tool === 'javascript_tool' && !settings.allowJavaScript) {
-    return errorResult('javascript_tool is turned off. Use the other tools, or ask the user to enable "Allow JavaScript" in the TabRein for Devin popup.');
+    return errorResult('javascript_tool is turned off. Use the other tools, or ask the user to enable "Allow JavaScript" in the Devin Chrome Extension popup.');
   }
   await cdp.applyPolicy(settings);
   if (ctx.signal?.aborted) return errorResult('The call was cancelled.');

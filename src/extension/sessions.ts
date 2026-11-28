@@ -7,7 +7,7 @@
 import { ToolError } from './errors.js';
 
 const STORAGE_KEY = 'sessionGroups';
-const GROUP_TITLE = 'TabRein';
+const GROUP_TITLE = 'Devin Chrome Extension';
 
 export { ToolError };
 

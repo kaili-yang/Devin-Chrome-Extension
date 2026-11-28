@@ -1,24 +1,22 @@
 # Devin-Chrome-Extension
 
-**TabRein for Devin** is the name of the extension in this repository.
-
 Let the Devin agent on your computer drive your own Chrome: open pages, read them, click, type, fill forms, upload
 files, read the console and network, take screenshots and record GIFs. It works in your real browser, so it is already
 signed in wherever you are.
 
-**Status:** version 0.1.0, not yet on the Chrome Web Store. Install it from source (below).
+**Status:** version 0.1.0, submitted to the Chrome Web Store and waiting for review. The helper program is installed from source (below).
 **Requirements:** macOS or Linux, Chrome or another Chromium browser (Chrome 116+), Node.js 22+, pnpm, and the Devin CLI.
 
 > Independent open-source project. Not made, endorsed or supported by [Cognition](https://cognition.com), the maker of
-> Devin.
+> Devin, or by Google, the maker of Chrome.
 
 ```
-Devin ──stdio/MCP──▶ tabrein mcp ──unix socket──▶ tabrein native-host ──native messaging──▶ extension ──CDP / chrome.*──▶ tabs
+Devin ──stdio/MCP──▶ devin-chrome-extension mcp ──unix socket──▶ devin-chrome-extension native-host ──native messaging──▶ extension ──CDP / chrome.*──▶ tabs
 ```
 
-- **MCP server** (`tabrein mcp`): Devin starts one per session. It exposes the tools and forwards calls.
-- **Native host** (`tabrein native-host`): Chrome starts it when the extension connects. It listens on
-  `~/.local/state/tabrein/run/<pid>.sock` (0600) and serves any number of sessions. Calls over 1 MB are sent in pieces.
+- **MCP server** (`devin-chrome-extension mcp`): Devin starts one per session. It exposes the tools and forwards calls.
+- **Native host** (`devin-chrome-extension native-host`): Chrome starts it when the extension connects. It listens on
+  `~/.local/state/devin-chrome-extension/run/<pid>.sock` (0600) and serves any number of sessions. Calls over 1 MB are sent in pieces.
 - **Extension** (MV3): `chrome.debugger` for input, screenshots and logs; dormant content scripts for the element tree,
   form filling and the Stop bar.
 
@@ -33,7 +31,7 @@ Devin ──stdio/MCP──▶ tabrein mcp ──unix socket──▶ tabrein na
    node dist/host/cli.js install --register
    ```
 
-   `--register` runs `devin mcp add -s user tabrein` for you. The helper runs from this folder with the Node.js binary you
+   `--register` runs `devin mcp add -s user devin-chrome-extension` for you. The helper runs from this folder with the Node.js binary you
    installed it with: after moving the folder or switching Node versions, run `install` again.
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and pick `dist/extension` (not
    `static/`).
@@ -48,15 +46,17 @@ Devin ──stdio/MCP──▶ tabrein mcp ──unix socket──▶ tabrein na
 
    The first time the agent uses a website that is not on localhost, a window asks you to allow it.
 
-The unpacked extension's id is always `nilneddnppfiiemdobniijeookebeflm` (fixed by the manifest `key`). A Chrome Web
-Store build has another id: add it to `STORE_EXTENSION_IDS` in `src/shared/protocol.ts`, or pass `--extension-id <id>`
-to `install`.
+The helper allows two extension ids: the unpacked build (`nilneddnppfiiemdobniijeookebeflm`, fixed by the manifest
+`key`) and the Chrome Web Store build (`jkkbjjckalbkchkgkjmbnggengbhjihl`). For any other copy, pass `--extension-id <id>`
+to `install`. If you installed the extension from the store, skip step 2.
 
-**Upgrading from "Devin for Chrome":** build and run the install command again (it removes the old browser
-registration), run `devin mcp remove devin-chrome`, reload the extension, accept the notice and restart Devin.
+**Upgrading from an earlier build:** build and run the install command again (it removes the old browser
+registration), remove the old MCP server (`devin mcp remove tabrein`, or `devin mcp remove devin-chrome` for older
+builds), reload the extension, accept the notice and restart Devin. Settings kept by the old helper in
+`~/.local/state/tabrein` are no longer used.
 
-**Uninstall:** `node dist/host/cli.js uninstall`, `devin mcp remove tabrein`, remove the extension, and delete
-`~/.local/state/tabrein` if you do not want to keep saved screenshots and GIFs.
+**Uninstall:** `node dist/host/cli.js uninstall`, `devin mcp remove devin-chrome-extension`, remove the extension, and delete
+`~/.local/state/devin-chrome-extension` if you do not want to keep saved screenshots and GIFs.
 
 ## Chat side panel
 
@@ -66,7 +66,7 @@ a form or collect the rows of a list. It needs the Devin CLI installed and signe
 `install` again if you install the CLI later. The model is your Devin default unless you set one under **Settings** in
 the panel.
 
-How it works: the helper starts `devin acp` and gives it only the TabRein browser tools.
+How it works: the helper starts `devin acp` and gives it only the Devin Chrome Extension browser tools.
 
 | Layer | What it does |
 |---|---|
@@ -98,7 +98,7 @@ your account can read. Use the panel on sites you trust. Using Devin from your t
 | `gif_creator` | Record and export a GIF (last 60 frames) |
 | `update_plan` | The user approves a plan and its sites at once |
 | `shortcuts_list`, `shortcuts_execute` | Instructions saved in the options page |
-| `list_connected_browsers`, `select_browser`, `switch_browser` | Choose a browser profile; with several connected you must choose. `TABREIN_BROWSER=<deviceId>` presets it |
+| `list_connected_browsers`, `select_browser`, `switch_browser` | Choose a browser profile; with several connected you must choose. `DEVIN_CHROME_EXT_BROWSER=<deviceId>` presets it |
 
 ## Safety
 
@@ -107,7 +107,7 @@ your account can read. Use the panel on sites you trust. Using Devin from your t
 - **Per-site approval** (on by default): for the session, always, or no. Closing the window, no answer, or pause refuses.
   Exact hostnames; `localhost`, `*.localhost`, `127.0.0.1`, `[::1]` never ask. It covers the page in the tab, not frames
   it embeds or requests that JavaScript makes. Results are withheld if the tab moves elsewhere while being read. Each
-  `tabrein call` is its own session.
+  `devin-chrome-extension call` is its own session.
 - **Stop bar** on controlled tabs pauses everything. It is hidden during screenshots and mouse input.
 - **Time limit**: each call has 105 s in the extension, shared by everything in a batch. A call the MCP server gave up on
   is cancelled; a step already under way may still have happened.
@@ -115,8 +115,8 @@ your account can read. Use the panel on sites you trust. Using Devin from your t
 - **Form redaction** is best effort. Screenshots, recordings and page text are not filtered.
 - **Dialogs**: `alert` is closed; `confirm`, `prompt` and leave-page dialogs are cancelled.
 - **Blocked sites** also stops requests from controlled tabs (not WebSockets; maybe not service workers).
-- **Uploads** only from the MCP server's working directory or `TABREIN_UPLOAD_DIRS`; hidden and key files are refused.
-- **Saved images** go to `~/.local/state/tabrein/outputs` (`TABREIN_OUTPUT_DIR`), never over existing files.
+- **Uploads** only from the MCP server's working directory or `DEVIN_CHROME_EXT_UPLOAD_DIRS`; hidden and key files are refused.
+- **Saved images** go to `~/.local/state/devin-chrome-extension/outputs` (`DEVIN_CHROME_EXT_OUTPUT_DIR`), never over existing files.
 - **Hidden windows**: attached tabs use focus emulation, so pages there think they are visible. A click the page does not
   report receiving fails and is not retried.
 - **Untrusted pages** can try to steer the agent (prompt injection). Keep your agent's permission prompts on.
@@ -145,7 +145,7 @@ node scripts/package.mjs                     # Chrome Web Store zip
 ```
 
 `dev-chrome.mjs` loads the extension over the DevTools pipe, because branded Chrome ignores `--load-extension`. Restart it
-with a fresh profile after each build. Native host log: `~/.local/state/tabrein/native-host.log`.
+with a fresh profile after each build. Native host log: `~/.local/state/devin-chrome-extension/native-host.log`.
 
 ## Limits
 

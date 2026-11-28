@@ -5,8 +5,8 @@ async function call(tabId: number, method: 'setVisible' | 'remove', visible = tr
     .executeScript({
       target: { tabId },
       func: (m: 'setVisible' | 'remove', v: boolean) => {
-        if (m === 'remove') globalThis.__tabreinIndicator?.remove();
-        else globalThis.__tabreinIndicator?.setVisible(v);
+        if (m === 'remove') globalThis.__devinChromeExtIndicator?.remove();
+        else globalThis.__devinChromeExtIndicator?.setVisible(v);
       },
       args: [method, visible],
     })
