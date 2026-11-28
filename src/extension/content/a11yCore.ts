@@ -29,11 +29,12 @@ export interface A11yApi {
   locate(ref: string, scroll: boolean): RefTarget;
   formInput(ref: string, value: string | boolean | number): { ok: boolean; message: string };
   setFiles(ref: string, files: UploadFile[]): { ok: boolean; message: string };
+  dropFiles(x: number, y: number, files: UploadFile[]): { ok: boolean; message: string };
   pageText(maxChars: number): string;
   viewport(): { width: number; height: number; dpr: number; scrollX: number; scrollY: number };
 }
 
-const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'BR', 'WBR']);
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'BR', 'WBR', 'TABREIN-INDICATOR']);
 
 const INTERACTIVE_ROLES = new Set([
   'button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio',
@@ -63,6 +64,10 @@ const CONTROL_SELECTOR =
 
 const SENSITIVE_AUTOCOMPLETE = /current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp/i;
 
+/** Field names and labels that suggest a secret. Best effort: it cannot recognise every secret. */
+const SENSITIVE_HINT =
+  /pass[-_ ]?(word|wd|code|phrase)|(^|[^a-z])(pwd|otp|cvv|cvc|ssn)([^a-z]|$)|secret|token|(api|private|access)[-_ ]?key|card[-_ ]?(number|num|no)(?![a-z])|密码|口令|密钥|验证码/i;
+
 function isEditable(el: Element): boolean {
   const ce = (el as HTMLElement).isContentEditable;
   if (ce !== undefined) return ce;
@@ -82,7 +87,35 @@ function quote(s: string): string {
   return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
-export function createA11yApi(doc: Document): A11yApi {
+/** Bounds on one walk of the page, so a huge or ever-changing document cannot stall the tab. */
+export interface WalkLimits {
+  maxElements: number;
+  maxMs: number;
+  now: () => number;
+}
+
+const DEFAULT_LIMITS: WalkLimits = { maxElements: 10_000, maxMs: 1500, now: () => Date.now() };
+
+export function createA11yApi(doc: Document, limits: Partial<WalkLimits> = {}): A11yApi {
+  const { maxElements, maxMs, now } = { ...DEFAULT_LIMITS, ...limits };
+
+  /** Counts visited elements; once a limit is hit, `stopped` says which and spend() stays false. */
+  const meter = () => {
+    const deadline = now() + maxMs;
+    let count = 0;
+    const m = {
+      stopped: null as string | null,
+      spend(): boolean {
+        if (m.stopped) return false;
+        if (++count > maxElements) m.stopped = `${maxElements} elements`;
+        // Reading the clock on every element would cost more than it saves.
+        else if (count % 32 === 0 && now() > deadline) m.stopped = `${maxMs} ms`;
+        return m.stopped === null;
+      },
+    };
+    return m;
+  };
+
   const win = doc.defaultView as Window & typeof globalThis;
   const refToEl = new Map<string, WeakRef<Element>>();
   const elToRef = new WeakMap<Element, string>();
@@ -233,9 +266,38 @@ export function createA11yApi(doc: Document): A11yApi {
     return title ? clip(collapse(title)) : '';
   };
 
-  const isSensitive = (el: Element): boolean =>
-    el instanceof win.HTMLInputElement &&
-    (el.type === 'password' || el.type === 'hidden' || SENSITIVE_AUTOCOMPLETE.test(el.autocomplete || el.getAttribute('autocomplete') || ''));
+  /** Once a field has looked secret it stays secret, e.g. after "show password" turns it into a text input. */
+  const knownSecret = new WeakSet<Element>();
+
+  /** Text fields drawn as dots with CSS instead of type="password". */
+  const isMasked = (el: Element): boolean => {
+    const mask = win.getComputedStyle(el).getPropertyValue('-webkit-text-security');
+    return mask !== '' && mask !== 'none';
+  };
+
+  const looksSecret = (el: Element): boolean => {
+    const isSelect = el instanceof win.HTMLSelectElement;
+    if (!(isSelect || el instanceof win.HTMLInputElement || el instanceof win.HTMLTextAreaElement)) return false;
+    if (el instanceof win.HTMLInputElement) {
+      if (el.type === 'password' || el.type === 'hidden') return true;
+      if (['checkbox', 'radio', 'button', 'submit', 'reset', 'image'].includes(el.type)) return false;
+    }
+    if (SENSITIVE_AUTOCOMPLETE.test(el.getAttribute('autocomplete') ?? '')) return true;
+    // Dropdowns are only secret when marked as card data: names like "token" there pick a kind, not a value.
+    if (isSelect) return false;
+    if (isMasked(el)) return true;
+    const labels = el.labels ? [...el.labels].map((l) => l.getAttribute('aria-label') ?? l.textContent ?? '') : [];
+    return [el.getAttribute('name'), el.id, el.getAttribute('aria-label'), el.getAttribute('placeholder'), ...labels].some(
+      (hint) => !!hint && SENSITIVE_HINT.test(hint),
+    );
+  };
+
+  const isSensitive = (el: Element): boolean => {
+    if (knownSecret.has(el)) return true;
+    const secret = looksSecret(el);
+    if (secret) knownSecret.add(el);
+    return secret;
+  };
 
   const attrsOf = (el: Element, role: string | null): string => {
     const parts: string[] = [];
@@ -249,10 +311,10 @@ export function createA11yApi(doc: Document): A11yApi {
       if (el.placeholder && nameOf(el, role) !== collapse(el.placeholder)) parts.push(`placeholder=${quote(clip(el.placeholder, 60))}`);
       if (el.required) parts.push('required');
     }
-    if (el instanceof win.HTMLTextAreaElement && el.value) parts.push(`value=${quote(clip(el.value, 80))}`);
+    if (el instanceof win.HTMLTextAreaElement && el.value) parts.push(`value=${isSensitive(el) ? '"[value redacted]"' : quote(clip(el.value, 80))}`);
     if (el instanceof win.HTMLSelectElement) {
       const selected = [...el.selectedOptions].map((o) => collapse(o.text));
-      parts.push(`value=${quote(clip(selected.join(', '), 80))}`);
+      parts.push(`value=${isSensitive(el) ? '"[value redacted]"' : quote(clip(selected.join(', '), 80))}`);
       const opts = [...el.options].slice(0, 25).map((o) => quote(clip(collapse(o.text), 40)));
       parts.push(`options=[${opts.join(', ')}${el.options.length > 25 ? ', …' : ''}]`);
     }
@@ -290,9 +352,21 @@ export function createA11yApi(doc: Document): A11yApi {
       root = r;
     }
     const lines: string[] = [];
+    const work = meter();
+    let chars = 0;
+    // Stop walking as soon as the output is full instead of building it all and cutting it afterwards.
+    const full = () => chars > maxChars;
+    const emit = (line: string) => {
+      lines.push(line);
+      chars += line.length + 1;
+    };
 
-    const walk = (el: Element, depth: number) => {
-      if (SKIP_TAGS.has(el.tagName) || isHidden(el)) return;
+    const walk = (el: Element, depth: number, insideHidden = false) => {
+      if (full() || SKIP_TAGS.has(el.tagName) || !work.spend()) return;
+      const hidden = insideHidden || isHidden(el);
+      // "all" includes what the user cannot see, clearly marked: hidden text is a common place to plant instructions.
+      if (hidden && filter !== 'all') return;
+      const mark = hidden ? ' (hidden)' : '';
       if (el.tagName.toLowerCase() === 'svg' && !el.hasAttribute('aria-label')) return;
       const role = roleOf(el);
       const interactive = isInteractive(el, role);
@@ -303,32 +377,36 @@ export function createA11yApi(doc: Document): A11yApi {
       const recurse = !include || (role !== null && LEAF_ROLES.has(role) ? false : !contentNamed || hasControls(el));
       if (include) {
         if (depth >= maxDepth) return;
-        lines.push('  '.repeat(depth) + lineFor(el, role ?? 'generic', contentNamed && recurse));
+        emit('  '.repeat(depth) + lineFor(el, role ?? 'generic', contentNamed && recurse) + mark);
       }
       if (!recurse) return;
       const childDepth = include ? depth + 1 : depth;
       if (filter === 'all') {
         for (const node of el.childNodes) {
+          if (full() || work.stopped) break;
           if (node.nodeType === 3) {
             const text = collapse(node.textContent ?? '');
-            if (text) lines.push(`${'  '.repeat(childDepth)}- text ${quote(clip(text, 300))}`);
+            if (text) emit(`${'  '.repeat(childDepth)}- text ${quote(clip(text, 300))}${mark}`);
           } else if (node.nodeType === 1) {
-            walk(node as Element, childDepth);
+            walk(node as Element, childDepth, hidden);
           }
         }
         const shadow = (el as HTMLElement).shadowRoot;
-        if (shadow) for (const c of shadow.children) walk(c, childDepth);
+        if (shadow) for (const c of shadow.children) walk(c, childDepth, hidden);
       } else {
-        for (const c of childrenOf(el)) walk(c, childDepth);
+        for (const c of childrenOf(el)) walk(c, childDepth, hidden);
       }
     };
     walk(root, 0);
 
     const header = `Page: ${doc.title || '(untitled)'}\nURL: ${win.location.href}\nViewport: ${win.innerWidth}x${win.innerHeight}, scroll ${Math.round(win.scrollX)},${Math.round(win.scrollY)} of ${doc.documentElement.scrollWidth}x${doc.documentElement.scrollHeight}\n\n`;
     let body = lines.join('\n') || (filter === 'interactive' ? '(no interactive elements found)' : '(empty page)');
+    const narrow = 'Use ref_id to read a subtree, filter: "interactive", or a smaller depth.';
     if (body.length > maxChars) {
       const cut = body.lastIndexOf('\n', maxChars);
-      body = `${body.slice(0, cut > 0 ? cut : maxChars)}\n… truncated: output was ${body.length} chars (limit ${maxChars}). Use ref_id to read a subtree, filter: "interactive", or a smaller depth.`;
+      body = `${body.slice(0, cut > 0 ? cut : maxChars)}\n… truncated at the limit of ${maxChars} chars. ${narrow}`;
+    } else if (work.stopped) {
+      body += `\n… incomplete: the page is very large and reading stopped after ${work.stopped}. ${narrow}`;
     }
     return header + body;
   };
@@ -357,8 +435,9 @@ export function createA11yApi(doc: Document): A11yApi {
     const tokens = collapse(query.toLowerCase()).split(/[\s,.;:!?"'()]+/).filter((t) => t.length > 1 && !['the', 'a', 'an', 'to', 'for', 'of', 'on', 'in', 'and', 'with'].includes(t));
     if (!tokens.length) return 'Empty query.';
     const scored: Array<{ el: Element; role: string; score: number }> = [];
+    const work = meter();
     const visit = (el: Element) => {
-      if (SKIP_TAGS.has(el.tagName) || isHidden(el)) return;
+      if (SKIP_TAGS.has(el.tagName) || !work.spend() || isHidden(el)) return;
       const role = roleOf(el);
       if (role && (isInteractive(el, role) || STRUCTURAL_ROLES.has(role))) {
         const hay = [
@@ -379,13 +458,19 @@ export function createA11yApi(doc: Document): A11yApi {
         }
         if (score > 0) scored.push({ el, role, score: score + (isInteractive(el, role) ? 0.5 : 0) });
       }
-      for (const c of childrenOf(el)) visit(c);
+      for (const c of childrenOf(el)) {
+        if (work.stopped) break;
+        visit(c);
+      }
     };
     if (doc.body) visit(doc.body);
     scored.sort((a, b) => b.score - a.score);
     const top = scored.slice(0, 20);
-    if (!top.length) return `No elements matched "${query}". Try read_page with filter: "interactive".`;
-    return `Found ${scored.length} match${scored.length === 1 ? '' : 'es'}${scored.length > 20 ? ' (showing 20)' : ''}:\n` + top.map((s) => lineFor(s.el, s.role)).join('\n');
+    const partial = work.stopped
+      ? `\n… the page is very large and the search stopped after ${work.stopped}; there may be more matches. Narrow it down with read_page and ref_id.`
+      : '';
+    if (!top.length) return `No elements matched "${query}". Try read_page with filter: "interactive".${partial}`;
+    return `Found ${scored.length} match${scored.length === 1 ? '' : 'es'}${scored.length > 20 ? ' (showing 20)' : ''}:\n` + top.map((s) => lineFor(s.el, s.role)).join('\n') + partial;
   };
 
   const describe = (el: Element): string => {
@@ -397,6 +482,7 @@ export function createA11yApi(doc: Document): A11yApi {
   const locate = (ref: string, scroll: boolean): RefTarget => {
     const el = resolve(ref);
     if (typeof el === 'string') return { ok: false, error: el };
+    isSensitive(el);
     let rect = el.getBoundingClientRect();
     const inView = rect.top >= 0 && rect.left >= 0 && rect.bottom <= win.innerHeight && rect.right <= win.innerWidth;
     if (scroll && !inView) {
@@ -422,7 +508,7 @@ export function createA11yApi(doc: Document): A11yApi {
       option.selected = true;
       fire(el, 'input');
       fire(el, 'change');
-      return { ok: true, message: `Selected ${quote(collapse(option.text))} in ${desc}.` };
+      return { ok: true, message: `Selected ${isSensitive(el) ? '"[value redacted]"' : quote(collapse(option.text))} in ${desc}.` };
     }
     if (el instanceof win.HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio')) {
       const want = typeof value === 'boolean' ? value : ['true', 'on', '1', 'yes', 'checked'].includes(String(value).toLowerCase());
@@ -464,10 +550,7 @@ export function createA11yApi(doc: Document): A11yApi {
     return { ok: false, message: `${desc} is not a form control. Use computer with action "left_click" / "type" instead.` };
   };
 
-  const setFiles = (ref: string, files: UploadFile[]): { ok: boolean; message: string } => {
-    const el = resolveControl(ref);
-    if (typeof el === 'string') return { ok: false, message: el };
-    if (!(el instanceof win.HTMLInputElement) || el.type !== 'file') return { ok: false, message: `${describe(el)} is not an <input type="file">.` };
+  const transferOf = (files: UploadFile[]): DataTransfer => {
     const dt = new win.DataTransfer();
     for (const f of files) {
       const bin = win.atob(f.data);
@@ -475,7 +558,28 @@ export function createA11yApi(doc: Document): A11yApi {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       dt.items.add(new win.File([bytes], f.name, { type: f.mimeType }));
     }
-    el.files = dt.files;
+    return dt;
+  };
+
+  const dropFiles = (x: number, y: number, files: UploadFile[]): { ok: boolean; message: string } => {
+    const target = doc.elementFromPoint(x, y);
+    if (!target) return { ok: false, message: 'There is nothing at that position.' };
+    const dataTransfer = transferOf(files);
+    const send = (type: string) =>
+      target.dispatchEvent(new win.DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer }));
+    send('dragenter');
+    // A drop target says it accepts the drag by cancelling dragover.
+    const accepted = !send('dragover');
+    if (!accepted) return { ok: false, message: `${describe(target)} does not accept dropped files. Use ref with a file input instead.` };
+    send('drop');
+    return { ok: true, message: `Dropped ${files.map((f) => f.name).join(', ')} on ${describe(target)}. Take a screenshot to check the result.` };
+  };
+
+  const setFiles = (ref: string, files: UploadFile[]): { ok: boolean; message: string } => {
+    const el = resolveControl(ref);
+    if (typeof el === 'string') return { ok: false, message: el };
+    if (!(el instanceof win.HTMLInputElement) || el.type !== 'file') return { ok: false, message: `${describe(el)} is not an <input type="file">.` };
+    el.files = transferOf(files).files;
     fire(el, 'input');
     fire(el, 'change');
     return { ok: true, message: `Attached ${files.map((f) => f.name).join(', ')} to ${describe(el)}.` };
@@ -491,5 +595,5 @@ export function createA11yApi(doc: Document): A11yApi {
 
   const viewport = () => ({ width: win.innerWidth, height: win.innerHeight, dpr: win.devicePixelRatio || 1, scrollX: win.scrollX, scrollY: win.scrollY });
 
-  return { readPage, find, locate, formInput, setFiles, pageText, viewport };
+  return { readPage, find, locate, formInput, setFiles, dropFiles, pageText, viewport };
 }

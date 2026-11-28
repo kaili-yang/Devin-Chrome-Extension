@@ -11,19 +11,32 @@ export function encodeFrame(message: unknown): Buffer {
 
 /** Incremental decoder: feed arbitrary chunks, get back every complete message. */
 export class FrameDecoder {
-  private buffer: Buffer = Buffer.alloc(0);
+  private parts: Buffer[] = [];
+  private size = 0;
+  /** Bytes needed before it is worth joining the parts again. */
+  private needed = 4;
 
   push(chunk: Buffer): unknown[] {
-    this.buffer = this.buffer.length ? Buffer.concat([this.buffer, chunk]) : chunk;
+    this.parts.push(chunk);
+    this.size += chunk.length;
+    // A large frame arrives in many pieces; joining on every piece would copy it over and over.
+    if (this.size < this.needed) return [];
+    let buffer = this.parts.length === 1 ? this.parts[0]! : Buffer.concat(this.parts, this.size);
     const messages: unknown[] = [];
-    while (this.buffer.length >= 4) {
-      const length = this.buffer.readUInt32LE(0);
+    this.needed = 4;
+    while (buffer.length >= 4) {
+      const length = buffer.readUInt32LE(0);
       if (length > MAX_FRAME_BYTES) throw new Error(`frame too large: ${length} bytes`);
-      if (this.buffer.length < 4 + length) break;
-      const body = this.buffer.subarray(4, 4 + length).toString('utf8');
-      this.buffer = this.buffer.subarray(4 + length);
+      if (buffer.length < 4 + length) {
+        this.needed = 4 + length;
+        break;
+      }
+      const body = buffer.subarray(4, 4 + length).toString('utf8');
+      buffer = buffer.subarray(4 + length);
       messages.push(JSON.parse(body));
     }
+    this.parts = buffer.length ? [buffer] : [];
+    this.size = buffer.length;
     return messages;
   }
 }

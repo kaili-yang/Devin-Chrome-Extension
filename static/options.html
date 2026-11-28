@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>TabRein for Devin: options</title>
+    <style>
+      :root { color-scheme: light dark; font: 14px/1.5 system-ui, -apple-system, sans-serif; }
+      body { max-width: 640px; margin: 32px auto; padding: 0 16px; }
+      input, textarea { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; }
+      textarea { height: 80px; }
+      fieldset { margin: 0 0 12px; border: 1px solid #8884; border-radius: 6px; }
+      button { padding: 6px 14px; margin-right: 8px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <h1>TabRein for Devin</h1>
+    <h2>This browser's name</h2>
+    <input id="name" maxlength="60" />
+    <h2>Shortcuts</h2>
+    <p>Instructions you use often. Your agent can list them and run one when you ask for it by name.</p>
+    <div id="shortcuts"></div>
+    <button id="add">Add shortcut</button>
+    <button id="save">Save</button>
+    <span id="saved" role="status"></span>
+    <p><a href="onboarding.html">Data use and consent</a></p>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

@@ -2,13 +2,17 @@ import { readdirSync, statSync } from 'node:fs';
 import { connect, type Socket } from 'node:net';
 import { join } from 'node:path';
 import {
+  CALL_TIMEOUT_MS,
   PROTOCOL_VERSION,
   errorResult,
+  textResult,
   type ClientToHost,
   type ExtensionInfo,
   type HostToClient,
   type ToolResult,
 } from '../shared/protocol.js';
+import { HOST_TOOLS } from '../shared/tools.js';
+import { listBrowsers, waitForConnect, type FoundBrowser } from './browsers.js';
 import { encodeFrame, onFrames } from './framing.js';
 
 export interface BridgeClientOptions {
@@ -18,11 +22,14 @@ export interface BridgeClientOptions {
   /** Explicit socket path; skips discovery. */
   socketPath?: string;
   timeoutMs?: number;
+  /** deviceId of the browser to use, e.g. from TABREIN_BROWSER. */
+  deviceId?: string;
+  connectWaitMs?: number;
 }
 
 export const NOT_CONNECTED_MESSAGE =
-  'Devin for Chrome is not connected. Make sure Chrome is running with the "Devin for Chrome" extension enabled ' +
-  '(click its toolbar icon to check the status), then retry. Diagnose with `devin-chrome doctor`.';
+  'TabRein for Devin is not connected. Make sure Chrome is running with the "TabRein for Devin" extension enabled ' +
+  '(click its toolbar icon to check the status), then retry. Diagnose with `tabrein doctor`.';
 
 interface Connection {
   socket: Socket;
@@ -58,8 +65,11 @@ export class BridgeClient {
   private pending = new Map<number, (r: ToolResult) => void>();
   private statusWaiters: Array<(s: Extract<HostToClient, { type: 'status' }>) => void> = [];
   private nextId = 1;
+  private selected: string | null;
 
-  constructor(private readonly opts: BridgeClientOptions) {}
+  constructor(private readonly opts: BridgeClientOptions) {
+    this.selected = opts.deviceId ?? null;
+  }
 
   private connectTo(path: string): Promise<Connection> {
     return new Promise((resolve, reject) => {
@@ -99,8 +109,21 @@ export class BridgeClient {
 
   private async connection(): Promise<Connection> {
     if (this.conn) return this.conn;
-    const candidates = this.opts.socketPath ? [this.opts.socketPath] : discoverSockets(this.opts.runDir);
     const attempt = (async () => {
+      let candidates = this.opts.socketPath ? [this.opts.socketPath] : discoverSockets(this.opts.runDir);
+      if (!this.opts.socketPath && (this.selected !== null || candidates.length > 1)) {
+        const browsers = await listBrowsers(candidates);
+        if (this.selected !== null) {
+          // Never fall back to a different browser: it may be signed in to other accounts.
+          candidates = browsers.filter((b) => b.deviceId === this.selected).map((b) => b.socketPath);
+          if (!candidates.length) throw new Error('The selected browser is no longer connected. Call list_connected_browsers and select_browser.');
+        } else if (browsers.length > 1) {
+          throw new Error(
+            `${browsers.length} browsers are connected (${browsers.map((b) => b.name).join(', ')}). ` +
+              'Ask the user which one to use, then call select_browser with its deviceId (see list_connected_browsers), or call switch_browser.',
+          );
+        }
+      }
       // Prefer a host whose extension has said hello; keep a silent one only as a fallback.
       let fallback: Connection | null = null;
       for (const path of candidates) {
@@ -129,7 +152,32 @@ export class BridgeClient {
     return attempt;
   }
 
+  private async use(browser: FoundBrowser): Promise<ToolResult> {
+    if (this.selected !== browser.deviceId) {
+      this.close();
+      this.selected = browser.deviceId;
+    }
+    return textResult(`This session now controls "${browser.name}" (${browser.browser}). Tab ids from another browser no longer apply; call tabs_context_mcp.`);
+  }
+
+  private async browserTool(tool: string, args: Record<string, unknown>): Promise<ToolResult> {
+    const browsers = await listBrowsers(discoverSockets(this.opts.runDir));
+    if (!browsers.length) return errorResult(NOT_CONNECTED_MESSAGE);
+    if (tool === 'list_connected_browsers') {
+      return textResult(
+        browsers.map((b) => `deviceId ${b.deviceId}: "${b.name}" (${b.browser}, extension ${b.version})${b.deviceId === this.selected ? ' (selected)' : ''}`).join('\n'),
+      );
+    }
+    if (tool === 'select_browser') {
+      const wanted = browsers.find((b) => b.deviceId === args.deviceId);
+      return wanted ? this.use(wanted) : errorResult('No connected browser has that deviceId. Call list_connected_browsers.');
+    }
+    const chosen = await waitForConnect(browsers, this.opts.connectWaitMs ?? 100_000);
+    return chosen ? this.use(chosen) : errorResult('Nobody clicked Connect in any browser.');
+  }
+
   async call(tool: string, args: Record<string, unknown>): Promise<ToolResult> {
+    if ((HOST_TOOLS as readonly string[]).includes(tool)) return this.browserTool(tool, args);
     let conn: Connection;
     try {
       conn = await this.connection();
@@ -137,11 +185,16 @@ export class BridgeClient {
       return errorResult((err as Error).message);
     }
     const id = this.nextId++;
-    const timeoutMs = this.opts.timeoutMs ?? 120_000;
+    const timeoutMs = this.opts.timeoutMs ?? CALL_TIMEOUT_MS;
     return new Promise<ToolResult>((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        resolve(errorResult(`Browser tool "${tool}" timed out after ${Math.round(timeoutMs / 1000)}s.`));
+        conn.socket.write(encodeFrame({ type: 'cancel', id } satisfies ClientToHost));
+        resolve(
+          errorResult(
+            `Browser tool "${tool}" timed out after ${Math.round(timeoutMs / 1000)}s. It was told to stop, but a step already in progress may have taken effect; check the page before retrying.`,
+          ),
+        );
       }, timeoutMs);
       this.pending.set(id, (r) => {
         clearTimeout(timer);

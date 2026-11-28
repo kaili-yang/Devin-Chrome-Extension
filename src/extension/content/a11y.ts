@@ -1,8 +1,8 @@
 import { createA11yApi, type A11yApi } from './a11yCore.js';
 
 declare global {
-  var __devinChrome: A11yApi | undefined;
+  var __tabrein: A11yApi | undefined;
 }
 
 // Injected on demand; keep the first instance so refs survive repeated injections into the same document.
-globalThis.__devinChrome ??= createA11yApi(document);
+globalThis.__tabrein ??= createA11yApi(document);

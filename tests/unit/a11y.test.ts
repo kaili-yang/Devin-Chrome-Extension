@@ -43,7 +43,10 @@ describe('a11y engine', () => {
     expect(tree).toMatch(/- combobox "Country" \[ref_\d+\] value="United States" options=\["United States", "Germany"\]/);
     expect(tree).toContain('value="[value redacted]"');
     expect(tree).not.toContain('hunter2');
-    expect(tree).not.toContain('Hidden');
+    // "all" lists what the user cannot see, marked as such; "interactive" and find leave it out.
+    expect(tree).toMatch(/- button "Hidden" \[ref_\d+\] \(hidden\)/);
+    expect(api.readPage({ filter: 'interactive' })).not.toContain('Hidden');
+    expect(api.find('hidden button')).not.toContain('"Hidden"');
     // A paragraph holding a link lists its children instead of duplicating the text.
     expect(tree).toMatch(/- paragraph \[ref_\d+\]\n\s+- text "Already registered\?"\n\s+- link "Sign in"/);
     expect(tree).toMatch(/- paragraph "Plain paragraph text\." \[ref_\d+\]/);
@@ -61,7 +64,7 @@ describe('a11y engine', () => {
   it('truncates at a line boundary with a note', () => {
     const { api } = setup();
     const out = api.readPage({ maxChars: 200 });
-    expect(out).toMatch(/truncated: output was \d+ chars \(limit 200\)/);
+    expect(out).toMatch(/truncated at the limit of 200 chars/);
   });
 
   it('reads a subtree by ref', () => {
@@ -131,5 +134,90 @@ describe('a11y engine', () => {
     expect(text).toContain('Title: Signup');
     expect(text).toContain('Create account');
     expect(text).not.toContain('Docs');
+  });
+});
+
+describe('secret redaction', () => {
+  it('redacts fields that look like secrets, not just password inputs', () => {
+    const dom = new JSDOM(`<body>
+      <input type="text" name="password" value="S1">
+      <input type="text" name="api_key" value="S2">
+      <textarea aria-label="Private key">S3</textarea>
+      <label for="t">Access token</label><input id="t" value="S4">
+      <input type="text" aria-label="登录密码" value="S5">
+      <input type="text" name="passenger" value="visible1">
+      <input type="text" name="shipping_note" value="visible2">
+      <textarea aria-label="Comment">visible3</textarea>
+    </body>`);
+    const tree = createA11yApi(dom.window.document).readPage({});
+    for (let i = 1; i <= 5; i++) expect(tree).not.toContain(`S${i}`);
+    for (let i = 1; i <= 3; i++) expect(tree).toContain(`visible${i}`);
+  });
+});
+
+describe('walk limits', () => {
+  const many = () => new JSDOM(`<body>${Array.from({ length: 500 }, (_, i) => `<button>Item ${i}</button>`).join('')}</body>`).window.document;
+
+  it('stops after the element limit and says the result is incomplete', () => {
+    const api = createA11yApi(many(), { maxElements: 50 });
+    const tree = api.readPage({});
+    expect(tree).toContain('Item 40');
+    expect(tree).not.toContain('Item 60');
+    expect(tree).toContain('stopped after 50 elements');
+    expect(api.find('item button')).toContain('there may be more matches');
+  });
+
+  it('stops when the time budget runs out', () => {
+    let t = 0;
+    const api = createA11yApi(many(), { maxMs: 100, now: () => (t += 60) });
+    expect(api.readPage({})).toContain('stopped after 100 ms');
+  });
+
+  it('stops walking once the output is full', () => {
+    const doc = many();
+    let named = 0;
+    for (const b of doc.querySelectorAll('button')) {
+      Object.defineProperty(b, 'innerText', { get: () => (named++, b.textContent) });
+    }
+    createA11yApi(doc).readPage({ maxChars: 1000 });
+    expect(named).toBeLessThan(80);
+  });
+
+  it('says nothing about limits on an ordinary page', () => {
+    expect(createA11yApi(many()).readPage({})).not.toMatch(/incomplete|truncated/);
+  });
+});
+
+describe('redaction of disguised and revealed fields', () => {
+  it('keeps a password redacted after "show password" turns it into text', () => {
+    const doc = new JSDOM('<body><input id="f" type="password" aria-label="Field" value="S1"></body>').window.document;
+    const api = createA11yApi(doc);
+    expect(api.readPage({})).not.toContain('S1');
+    (doc.getElementById('f') as HTMLInputElement).type = 'text';
+    expect(api.readPage({})).not.toContain('S1');
+    expect(api.find('field')).not.toContain('S1');
+  });
+
+  it('redacts text fields masked with CSS', () => {
+    const dom = new JSDOM('<body><input aria-label="Code" value="S2"></body>');
+    const real = dom.window.getComputedStyle.bind(dom.window);
+    // jsdom does not implement -webkit-text-security, so report it the way Chrome would.
+    dom.window.getComputedStyle = ((el: Element) => {
+      const style = real(el);
+      return el.tagName === 'INPUT' ? { display: style.display, visibility: style.visibility, getPropertyValue: () => 'disc' } : style;
+    }) as typeof dom.window.getComputedStyle;
+    expect(createA11yApi(dom.window.document).readPage({})).not.toContain('S2');
+  });
+
+  it('redacts the chosen value of card dropdowns, but not of ordinary ones', () => {
+    const doc = new JSDOM(`<body>
+      <select autocomplete="cc-exp-month" aria-label="Month"><option>01</option><option selected>07</option></select>
+      <select aria-label="Token type"><option selected>Bearer</option></select>
+    </body>`).window.document;
+    const api = createA11yApi(doc);
+    const tree = api.readPage({});
+    expect(tree).toMatch(/"Month" \[ref_\d+\] value="\[value redacted\]"/);
+    expect(tree).toContain('value="Bearer"');
+    expect(api.formInput(refOf(tree, '"Month"'), '01').message).toContain('[value redacted]');
   });
 });

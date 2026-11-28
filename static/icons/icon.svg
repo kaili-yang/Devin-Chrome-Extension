@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <!-- TabRein mark: a browser tab held by a rein. Original artwork, MIT like the rest of the project. -->
+  <rect width="96" height="96" rx="22" fill="#0f5f59"/>
+  <path d="M20 66V40a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v4h15a7 7 0 0 1 7 7v15a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7z" fill="#fff"/>
+  <path d="M35 57C35 28 52 17 76 21" fill="none" stroke="#f5b942" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="35" cy="58" r="7.5" fill="#f5b942" stroke="#0f5f59" stroke-width="3"/>
+</svg>

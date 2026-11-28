@@ -1,4 +1,5 @@
 import type { PopupRequest, PopupStatus } from './background.js';
+import { hasConsent, normalizeHost } from './settings.js';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -8,13 +9,18 @@ function send(req: PopupRequest): Promise<PopupStatus> {
 
 function render(s: PopupStatus) {
   const status = $('status');
-  if (!s.connected) {
+  const consented = hasConsent(s.settings);
+  $('consent').hidden = consented;
+  if (!consented) {
+    status.className = 'status paused';
+    status.textContent = 'Off: review how your data is used, then accept to turn TabRein on.';
+  } else if (!s.connected) {
     status.className = 'status bad';
     status.innerHTML = '';
     status.append('Not connected to the native host. ');
     const hint = document.createElement('div');
     hint.className = 'muted';
-    hint.textContent = `${s.lastError ?? ''} — run "devin-chrome install" and make sure the extension id is ${s.extensionId}.`;
+    hint.textContent = `${s.lastError ?? ''} — in the project folder run: node dist/host/cli.js install --extension-id ${s.extensionId}`;
     status.append(hint);
   } else if (s.settings.paused) {
     status.className = 'status paused';
@@ -34,20 +40,44 @@ function render(s: PopupStatus) {
     }
     list.append(ul);
   }
-  const blocked = $<HTMLTextAreaElement>('blocked');
-  if (document.activeElement !== blocked) blocked.value = s.settings.blockedHosts.join('\n');
+  // Do not overwrite a list the user is editing.
+  for (const [id, hosts] of [['blocked', s.settings.blockedHosts], ['allowed', s.settings.allowedHosts]] as const) {
+    const box = $<HTMLTextAreaElement>(id);
+    if (!dirty.has(id)) box.value = hosts.join('\n');
+  }
+  $<HTMLInputElement>('ask-sites').checked = s.settings.siteAccess === 'ask';
+  $<HTMLInputElement>('allow-js').checked = s.settings.allowJavaScript;
   $('pause').textContent = s.settings.paused ? 'Resume Devin' : 'Pause Devin';
   current = s;
 }
 
 let current: PopupStatus | null = null;
+/** Lists with unsaved edits: the status poll must leave them alone, even after they lose focus. */
+const dirty = new Set<string>();
+for (const id of ['blocked', 'allowed']) $(id).addEventListener('input', () => dirty.add(id));
+
+function hostList(id: string): string[] {
+  const box = $<HTMLTextAreaElement>(id);
+  const hosts = box.value.split('\n').map(normalizeHost).filter((h): h is string => h !== null);
+  box.value = hosts.join('\n');
+  return hosts;
+}
+
+$('consent').addEventListener('click', () => void chrome.tabs.create({ url: chrome.runtime.getURL('onboarding.html') }));
+$('ask-sites').addEventListener('change', async () => {
+  render(await send({ type: 'settings', patch: { siteAccess: $<HTMLInputElement>('ask-sites').checked ? 'ask' : 'all' } }));
+});
 
 $('pause').addEventListener('click', async () => {
   render(await send({ type: 'settings', patch: { paused: !current?.settings.paused } }));
 });
+$('allow-js').addEventListener('change', async () => {
+  render(await send({ type: 'settings', patch: { allowJavaScript: $<HTMLInputElement>('allow-js').checked } }));
+});
 $('save').addEventListener('click', async () => {
-  const blockedHosts = $<HTMLTextAreaElement>('blocked').value.split('\n').map((l) => l.trim()).filter(Boolean);
-  render(await send({ type: 'settings', patch: { blockedHosts } }));
+  const patch = { blockedHosts: hostList('blocked'), allowedHosts: hostList('allowed') };
+  dirty.clear();
+  render(await send({ type: 'settings', patch }));
 });
 $('reconnect').addEventListener('click', async () => {
   render(await send({ type: 'reconnect' }));

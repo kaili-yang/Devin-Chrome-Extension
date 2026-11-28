@@ -4,10 +4,12 @@
  * an existing tab by dragging it into the group.
  */
 
-const STORAGE_KEY = 'sessionGroups';
-const GROUP_TITLE = 'Devin';
+import { ToolError } from './errors.js';
 
-export class ToolError extends Error {}
+const STORAGE_KEY = 'sessionGroups';
+const GROUP_TITLE = 'TabRein';
+
+export { ToolError };
 
 type GroupMap = Record<string, number>;
 

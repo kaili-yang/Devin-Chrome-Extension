@@ -28,6 +28,16 @@ describe('isBlocked', () => {
     expect(isBlocked('https://notbank.com/', ['bank.com'])).toBeNull();
     expect(isBlocked('about:blank', ['bank.com'])).toBeNull();
   });
+
+  it('cannot be bypassed by trailing dots, blob URLs or how the user typed the host', () => {
+    expect(isBlocked('https://bank.com./x', ['bank.com'])).toBe('bank.com');
+    expect(isBlocked('blob:https://bank.com/1234', ['bank.com'])).toBe('bank.com');
+    for (const typed of ['https://Bank.com', 'bank.com/', 'bank.com/login?x=1', 'bank.com:443', 'bank.com.']) {
+      expect(isBlocked('https://www.bank.com/', [typed]), typed).toBe('bank.com');
+    }
+    expect(isBlocked('https://xn--fsqu00a.com/', ['例子.com'])).toBe('xn--fsqu00a.com');
+    expect(isBlocked('https://other.com/', ['', '  ', 'https://'])).toBeNull();
+  });
 });
 
 describe('install', () => {
@@ -50,5 +60,17 @@ describe('install', () => {
     expect(wrapper).toContain(`'/opt/it'\\''s here/cli.js' native-host`);
     expect(statSync(r.wrapperPath).mode & 0o111).toBeTruthy();
     expect(uninstall({ home, os: 'darwin', stateDirectory: state })).toHaveLength(2);
+  });
+
+  it('also allows extra extension ids, and rejects malformed ones', () => {
+    const home = mkdtempSync(join(tmpdir(), 'dc-home-'));
+    const base = { cliPath: '/x/cli.js', extensionManifestPath: manifestPath, home, os: 'darwin' as const, stateDirectory: join(home, 'state') };
+    const store = 'a'.repeat(32);
+    const r = install({ ...base, extraExtensionIds: [store] });
+    expect(JSON.parse(readFileSync(r.manifests[0]!, 'utf8')).allowed_origins).toEqual([
+      'chrome-extension://nilneddnppfiiemdobniijeookebeflm/',
+      `chrome-extension://${store}/`,
+    ]);
+    expect(() => install({ ...base, extraExtensionIds: ['*'] })).toThrow(/Invalid extension id/);
   });
 });

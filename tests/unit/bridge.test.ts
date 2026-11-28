@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BridgeClient, NOT_CONNECTED_MESSAGE, discoverSockets } from '../../src/host/bridgeClient.js';
 import { encodeFrame, onFrames } from '../../src/host/framing.js';
 import { cleanStaleSockets, startNativeHost, type NativeHost } from '../../src/host/nativeHost.js';
-import type { ExtensionToHost, HostToExtension } from '../../src/shared/protocol.js';
+import { MAX_HOST_TO_EXTENSION_BYTES, PROTOCOL_VERSION, chunkCollector, type ExtensionToHost, type HostToExtension } from '../../src/shared/protocol.js';
 
 /** Plays the extension's side of native messaging on in-memory streams. */
 function fakeExtension() {
@@ -16,9 +16,11 @@ function fakeExtension() {
   let onCall: (m: Extract<HostToExtension, { type: 'call' }>) => void = (m) =>
     send({ type: 'result', id: m.id, result: { content: [{ type: 'text', text: `${m.sessionId}:${m.tool}:${JSON.stringify(m.args)}` }] } });
   const send = (m: ExtensionToHost) => toHost.write(encodeFrame(m));
+  let anyHandler: (m: HostToExtension) => void = () => {};
   onFrames(fromHost, (raw) => {
     const m = raw as HostToExtension;
     received.push(m);
+    anyHandler(m);
     if (m.type === 'call') onCall(m);
   });
   return {
@@ -27,6 +29,7 @@ function fakeExtension() {
     received,
     send,
     setOnCall: (fn: typeof onCall) => (onCall = fn),
+    onAny: (fn: (m: HostToExtension) => void) => (anyHandler = fn),
   };
 }
 
@@ -51,7 +54,7 @@ describe('native host ⇄ bridge client', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dc-'));
     const ext = fakeExtension();
     host = await startNativeHost({ input: ext.input, output: ext.output, runDir: dir, pid: process.pid });
-    ext.send({ type: 'hello', protocol: 1, extension: { version: '0.1.0', browser: 'Test' } });
+    ext.send({ type: 'hello', protocol: PROTOCOL_VERSION, extension: { version: '0.1.0', browser: 'Test', deviceId: 'dev-1', name: 'Test one' } });
     const client = (sessionId: string) => {
       const c = new BridgeClient({ runDir: dir, sessionId, client: 'test', timeoutMs: 1000 });
       clients.push(c);
@@ -108,11 +111,49 @@ describe('native host ⇄ bridge client', () => {
     expect((await p2).content[0]).toMatchObject({ text: 't2' });
   });
 
-  it('refuses requests above the 1 MB native messaging limit', async () => {
-    const { client } = await setup();
-    const r = await client('S').call('javascript_tool', { text: 'x'.repeat(1_100_000) });
-    expect(r.isError).toBe(true);
-    expect(r.content[0]).toMatchObject({ text: expect.stringMatching(/1 MB/) });
+  it('explains a protocol version mismatch instead of forwarding the call', async () => {
+    const { ext, client } = await setup();
+    ext.send({ type: 'hello', protocol: 99, extension: { version: '9.0.0', browser: 'Test', deviceId: 'dev-1', name: 'Test one' } });
+    await new Promise((r) => setTimeout(r, 20));
+    const r = await client('S').call('find', { query: 'x' });
+    expect(r).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/Version mismatch: the extension/) }] });
+    expect(ext.received.some((m) => m.type === 'call')).toBe(false);
+  });
+
+  it('sends calls over 1 MB in pieces that each fit, and refuses absurdly large ones', async () => {
+    const { ext, client } = await setup();
+    const collect = chunkCollector();
+    const sizes: number[] = [];
+    let rebuilt: HostToExtension | null = null;
+    ext.onAny((m) => {
+      if (m.type !== 'chunk') return;
+      sizes.push(Buffer.byteLength(JSON.stringify(m)));
+      rebuilt = collect(m) ?? rebuilt;
+      if (rebuilt?.type === 'call') ext.send({ type: 'result', id: rebuilt.id, result: { content: [{ type: 'text', text: 'got it' }] } });
+    });
+    // Quotes and non-ASCII text are the worst case for the encoded size.
+    const payload = '"中'.repeat(900_000);
+    const r = await client('S').call('javascript_tool', { text: payload });
+    expect(r.content[0]).toMatchObject({ text: 'got it' });
+    expect(sizes.length).toBeGreaterThan(3);
+    expect(Math.max(...sizes)).toBeLessThan(MAX_HOST_TO_EXTENSION_BYTES);
+    expect(rebuilt).toMatchObject({ type: 'call', args: { text: payload } });
+    const huge = await client('S').call('javascript_tool', { text: 'x'.repeat(16 * 1024 * 1024) });
+    expect(huge).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/limit is 15 MB/) }] });
+  });
+
+  it('tells the extension to stop when the caller times out or disconnects', async () => {
+    const { ext, client } = await setup();
+    ext.setOnCall(() => {});
+    const calls = () => ext.received.filter((m) => m.type === 'call') as Array<{ id: number }>;
+    const cancelled = () => ext.received.filter((m) => m.type === 'cancel').map((m) => (m as { id: number }).id);
+    await client('A').call('slow', {});
+    await waitFor(() => cancelled().includes(calls()[0]!.id));
+    const b = client('B');
+    void b.call('slow', {});
+    await waitFor(() => calls().length === 2);
+    b.close();
+    await waitFor(() => cancelled().includes(calls()[1]!.id));
   });
 
   it('times out and reports a closed browser', async () => {

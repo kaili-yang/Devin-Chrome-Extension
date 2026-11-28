@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>TabRein for Devin — allow site?</title>
+    <style>
+      :root { color-scheme: light dark; font: 13px/1.5 system-ui, -apple-system, sans-serif; }
+      body { margin: 0; padding: 18px; }
+      h1 { font-size: 15px; margin: 0 0 10px; }
+      #host { white-space: pre-wrap; font: 600 15px ui-monospace, monospace; word-break: break-all; margin: 0 0 10px; }
+      .muted { opacity: 0.7; font-size: 12px; }
+      .col { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+      button { padding: 7px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">Let Devin use this site?</h1>
+    <ol id="steps"></ol>
+    <p id="host">…</p>
+    <p class="muted"><span id="scope">Devin will be able to read pages on this site and act on them, using your logins.</span> <span id="session"></span></p>
+    <div class="col">
+      <button id="deny">Don't allow</button>
+      <button id="session-allow" data-decision="session" disabled>Allow for this session</button>
+      <button id="always-allow" data-decision="always" disabled>Always allow this site</button>
+    </div>
+    <script type="module" src="approve.js"></script>
+  </body>
+</html>

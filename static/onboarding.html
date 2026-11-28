@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TabRein for Devin: data use</title>
+    <style>
+      :root { color-scheme: light dark; font: 15px/1.6 system-ui, -apple-system, sans-serif; }
+      body { max-width: 680px; margin: 32px auto 48px; padding: 0 16px; }
+      h1 { font-size: 24px; margin-bottom: 4px; }
+      h2 { font-size: 16px; margin-top: 24px; }
+      code { font-size: 13px; word-break: break-all; }
+      pre { padding: 10px 12px; border: 1px solid #8884; border-radius: 6px; white-space: pre-wrap; }
+      .actions { display: flex; gap: 12px; margin: 24px 0 8px; }
+      button { padding: 10px 18px; font: inherit; cursor: pointer; border-radius: 6px; }
+      #accept { background: #1a73e8; color: #fff; border: 0; font-weight: 600; }
+      .muted { opacity: 0.75; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Before you turn on TabRein for Devin</h1>
+    <p class="muted">An independent open-source project. Not made, endorsed or supported by Cognition, the maker of Devin.</p>
+    <p>TabRein lets an AI agent running on your computer control tabs in this browser, using the sites you are signed in to.</p>
+
+    <h2>What it collects</h2>
+    <p>When your agent uses a tab, TabRein reads and passes on:</p>
+    <ul>
+      <li><strong>Website content</strong>: page text and structure, form contents, screenshots and recordings. This can include personal communications, personal, financial or health information, whatever is on the page.</li>
+      <li><strong>Web activity</strong>: addresses and titles of the tabs it controls, their network requests and console messages, and records of the actions taken.</li>
+      <li><strong>Possibly sign-in information</strong>: pages, addresses and logs can contain tokens or secrets. TabRein hides common ones, but this is not guaranteed. Screenshots and page text are not filtered.</li>
+    </ul>
+
+    <h2>Where it goes</h2>
+    <p>From this extension to the TabRein helper program on this computer, and from there to the agent you started. <strong>That agent normally sends what it reads to its AI model service on the internet.</strong> The agent provider's terms and privacy policy then apply.</p>
+    <p>The TabRein developer receives none of it. No analytics, advertising or sale of data.</p>
+
+    <h2>What you control</h2>
+    <ul>
+      <li>Only tabs in the agent's own tab group are used. Those tabs share your cookies and sign-ins.</li>
+      <li>By default you are asked before each new website. You can also block sites, pause, or press Stop on the page.</li>
+      <li>Running JavaScript stays off unless you turn it on.</li>
+      <li>You can withdraw your agreement here at any time.</li>
+    </ul>
+
+    <div class="actions">
+      <button id="accept">I agree, turn TabRein on</button>
+      <button id="decline">Do not turn on</button>
+    </div>
+    <p id="state" role="status"></p>
+
+    <h2>Setup: the local helper</h2>
+    <p>The extension needs a helper program on the same computer (macOS or Linux, Node.js 22 or later).</p>
+    <pre><code>git clone https://github.com/kaili-yang/Devin-Chrome-Extension
+cd Devin-Chrome-Extension
+pnpm install && pnpm build
+node dist/host/cli.js install --register --extension-id <span id="extension-id">…</span></code></pre>
+    <p><a href="https://github.com/kaili-yang/Devin-Chrome-Extension/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Full privacy policy</a></p>
+    <script type="module" src="onboarding.js"></script>
+  </body>
+</html>

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join } from 'node:path';
-import { NATIVE_HOST_NAME } from '../shared/protocol.js';
+import { LEGACY_HOST_NAMES, NATIVE_HOST_NAME, STORE_EXTENSION_IDS } from '../shared/protocol.js';
 import { stateDir } from './paths.js';
 
 /** Chrome derives an extension's id from the SHA-256 of its public key, hex digits mapped 0-f → a-p. */
@@ -51,8 +51,12 @@ export function browserTargets(home = homedir(), os = platform()): BrowserTarget
   throw new Error(`Unsupported platform: ${os}. macOS and Linux are supported.`);
 }
 
-export function hostManifestPath(target: BrowserTarget): string {
-  return join(target.root, 'NativeMessagingHosts', `${NATIVE_HOST_NAME}.json`);
+export function hostManifestPath(target: BrowserTarget, name: string = NATIVE_HOST_NAME): string {
+  return join(target.root, 'NativeMessagingHosts', `${name}.json`);
+}
+
+function removeLegacy(target: BrowserTarget): void {
+  for (const name of LEGACY_HOST_NAMES) rmSync(hostManifestPath(target, name), { force: true });
 }
 
 export interface InstallOptions {
@@ -62,10 +66,13 @@ export interface InstallOptions {
   home?: string;
   os?: NodeJS.Platform;
   stateDirectory?: string;
+  /** Ids to allow besides the unpacked build and the published store ids. */
+  extraExtensionIds?: string[];
 }
 
 export interface InstallResult {
   extensionId: string;
+  allowedIds: string[];
   wrapperPath: string;
   manifests: string[];
 }
@@ -76,6 +83,10 @@ export interface InstallResult {
  */
 export function install(opts: InstallOptions): InstallResult {
   const extensionId = extensionIdFromManifest(opts.extensionManifestPath);
+  const allowedIds = [...new Set([extensionId, ...STORE_EXTENSION_IDS, ...(opts.extraExtensionIds ?? [])])];
+  for (const id of allowedIds) {
+    if (!/^[a-p]{32}$/.test(id)) throw new Error(`Invalid extension id "${id}": expected 32 letters from a to p.`);
+  }
   const dir = opts.stateDirectory ?? stateDir();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const wrapperPath = join(dir, 'native-host');
@@ -85,26 +96,28 @@ export function install(opts: InstallOptions): InstallResult {
 
   const hostManifest = {
     name: NATIVE_HOST_NAME,
-    description: 'Devin for Chrome native messaging host',
+    description: 'TabRein for Devin native messaging host',
     path: wrapperPath,
     type: 'stdio',
-    allowed_origins: [`chrome-extension://${extensionId}/`],
+    allowed_origins: allowedIds.map((id) => `chrome-extension://${id}/`),
   };
   const manifests: string[] = [];
   for (const target of browserTargets(opts.home, opts.os)) {
     // Always register Chrome so installing the browser later just works.
     if (target.name !== 'Google Chrome' && !existsSync(target.root)) continue;
+    removeLegacy(target);
     const path = hostManifestPath(target);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, JSON.stringify(hostManifest, null, 2) + '\n');
     manifests.push(path);
   }
-  return { extensionId, wrapperPath, manifests };
+  return { extensionId, allowedIds, wrapperPath, manifests };
 }
 
 export function uninstall(opts: { home?: string; os?: NodeJS.Platform; stateDirectory?: string } = {}): string[] {
   const removed: string[] = [];
   for (const target of browserTargets(opts.home, opts.os)) {
+    removeLegacy(target);
     const path = hostManifestPath(target);
     if (existsSync(path)) {
       rmSync(path);

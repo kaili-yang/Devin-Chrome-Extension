@@ -17,11 +17,11 @@ const extensionDir = resolve(dirname(cliPath), '..', 'extension');
 const extensionManifest = join(extensionDir, 'manifest.json');
 
 function mcpAddArgs(): string[] {
-  return ['mcp', 'add', '-s', 'user', 'devin-chrome', '--', process.execPath, cliPath, 'mcp'];
+  return ['mcp', 'add', '-s', 'user', 'tabrein', '--', process.execPath, cliPath, 'mcp'];
 }
 
 async function runMcp(): Promise<void> {
-  const bridge = new BridgeClient({ runDir: runDir(), sessionId: randomUUID(), client: process.env.DEVIN_CHROME_CLIENT ?? 'devin' });
+  const bridge = new BridgeClient({ runDir: runDir(), sessionId: randomUUID(), client: process.env.TABREIN_CLIENT ?? 'devin', deviceId: process.env.TABREIN_BROWSER });
   const server = createMcpServer(bridge, VERSION);
   await server.connect(new StdioServerTransport());
   const shutdown = () => {
@@ -50,12 +50,13 @@ async function runNativeHost(): Promise<void> {
   process.on('SIGTERM', () => void host.close().then(() => process.exit(0)));
 }
 
-function runInstall(register: boolean): void {
+function runInstall(register: boolean, extraExtensionIds: string[]): void {
   if (!existsSync(extensionManifest)) throw new Error(`Extension not built: ${extensionManifest} missing. Run \`pnpm build\` first.`);
-  const result = install({ cliPath, extensionManifestPath: extensionManifest });
+  const result = install({ cliPath, extensionManifestPath: extensionManifest, extraExtensionIds });
   console.log(`Native host registered (${NATIVE_HOST_NAME}):`);
   for (const m of result.manifests) console.log(`  ${m}`);
-  console.log(`Wrapper: ${result.wrapperPath}\n`);
+  console.log(`Wrapper: ${result.wrapperPath}`);
+  console.log(`Allowed extension ids: ${result.allowedIds.join(', ')}\n`);
   console.log('Load the extension:');
   console.log('  1. Open chrome://extensions and enable "Developer mode"');
   console.log(`  2. "Load unpacked" → ${extensionDir}`);
@@ -63,7 +64,7 @@ function runInstall(register: boolean): void {
   if (register) {
     try {
       execFileSync('devin', mcpAddArgs(), { stdio: 'inherit' });
-      console.log('\nRegistered MCP server "devin-chrome" for all Devin sessions (user scope).');
+      console.log('\nRegistered MCP server "tabrein" for all Devin sessions (user scope).');
     } catch {
       console.log('\nCould not run `devin`. Register the MCP server manually:');
       console.log(`  devin ${mcpAddArgs().map((a) => (a.includes(' ') ? JSON.stringify(a) : a)).join(' ')}`);
@@ -82,12 +83,12 @@ async function runDoctor(): Promise<number> {
   };
   check(existsSync(extensionManifest), `extension built at ${extensionDir}`, 'pnpm build');
   const wrapper = join(stateDir(), 'native-host');
-  check(existsSync(wrapper), `native host wrapper ${wrapper}`, 'devin-chrome install');
+  check(existsSync(wrapper), `native host wrapper ${wrapper}`, 'tabrein install');
   for (const t of browserTargets()) {
     const p = hostManifestPath(t);
     if (existsSync(p)) {
       const m = JSON.parse(readFileSync(p, 'utf8')) as { path: string; allowed_origins: string[] };
-      check(m.path === wrapper, `${t.name}: host manifest → ${m.allowed_origins.join(', ')}`, 'devin-chrome install');
+      check(m.path === wrapper, `${t.name}: host manifest → ${m.allowed_origins.join(', ')}`, 'tabrein install');
     }
   }
   const sockets = discoverSockets(runDir());
@@ -104,9 +105,9 @@ async function runDoctor(): Promise<number> {
   return ok ? 0 : 1;
 }
 
-/** Debug helper: call one tool from the terminal, e.g. `devin-chrome call navigate '{"url":"example.com"}'`. */
+/** Debug helper: call one tool from the terminal, e.g. `tabrein call navigate '{"url":"example.com"}'`. */
 async function runCall(tool: string, json: string | undefined, out: string | undefined): Promise<number> {
-  const bridge = new BridgeClient({ runDir: runDir(), sessionId: process.env.DEVIN_CHROME_SESSION ?? 'cli', client: 'cli' });
+  const bridge = new BridgeClient({ runDir: runDir(), sessionId: process.env.TABREIN_SESSION ?? 'cli', client: 'cli', deviceId: process.env.TABREIN_BROWSER });
   const result = await bridge.call(tool, await prepareArgs(tool, json ? (JSON.parse(json) as Record<string, unknown>) : {}));
   bridge.close();
   let n = 0;
@@ -121,15 +122,16 @@ async function runCall(tool: string, json: string | undefined, out: string | und
   return result.isError ? 1 : 0;
 }
 
-const USAGE = `devin-chrome ${VERSION}
+const USAGE = `tabrein ${VERSION}
 
 Usage:
-  devin-chrome install [--register]   register the native host with Chrome (and the MCP server with Devin)
-  devin-chrome uninstall              remove native host manifests
-  devin-chrome doctor                 check the whole chain
-  devin-chrome call <tool> [json] [--out file]   invoke one browser tool (debugging)
-  devin-chrome mcp                    MCP stdio server (started by Devin)
-  devin-chrome native-host            native messaging host (started by Chrome)
+  tabrein install [--register] [--extension-id <id>]...
+                                      register the native host with Chrome (and the MCP server with Devin)
+  tabrein uninstall              remove native host manifests
+  tabrein doctor                 check the whole chain
+  tabrein call <tool> [json] [--out file]   invoke one browser tool (debugging)
+  tabrein mcp                    MCP stdio server (started by Devin)
+  tabrein native-host            native messaging host (started by Chrome)
 `;
 
 async function main(): Promise<void> {
@@ -147,7 +149,11 @@ async function main(): Promise<void> {
     case 'native-host':
       return runNativeHost();
     case 'install':
-      return runInstall(rest.includes('--register'));
+    {
+      const ids: string[] = [];
+      while (rest.includes('--extension-id')) ids.push(flag('--extension-id') ?? '');
+      return runInstall(rest.includes('--register'), ids);
+    }
     case 'uninstall':
       for (const p of uninstall()) console.log(`removed ${p}`);
       return;
@@ -156,7 +162,7 @@ async function main(): Promise<void> {
       return;
     case 'call': {
       const out = flag('--out');
-      if (!rest[0]) throw new Error('usage: devin-chrome call <tool> [json] [--out file]');
+      if (!rest[0]) throw new Error('usage: tabrein call <tool> [json] [--out file]');
       process.exitCode = await runCall(rest[0], rest[1], out);
       return;
     }

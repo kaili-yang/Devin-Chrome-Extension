@@ -1,8 +1,8 @@
 {
-  "name": "devin-chrome",
+  "name": "tabrein",
   "version": "0.1.0",
   "private": true,
-  "description": "Let Devin drive your Chrome: navigate, read, click, type and fill forms through an MCP server and a Chrome extension",
+  "description": "TabRein for Devin: let your local Devin agent use your Chrome through an MCP server and a browser extension (unofficial)",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@11.13.1",
@@ -10,7 +10,7 @@
     "node": ">=22"
   },
   "bin": {
-    "devin-chrome": "./dist/host/cli.js"
+    "tabrein": "./dist/host/cli.js"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
+    "gifenc": "^1.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -31,5 +32,14 @@
     "jsdom": "30.1.2",
     "typescript": "7.0.2",
     "vitest": "5.0.4"
+  },
+  "author": "kaili-yang (https://github.com/kaili-yang)",
+  "homepage": "https://github.com/kaili-yang/Devin-Chrome-Extension#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaili-yang/Devin-Chrome-Extension.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kaili-yang/Devin-Chrome-Extension/issues"
   }
 }

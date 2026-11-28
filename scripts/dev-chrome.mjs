@@ -18,16 +18,19 @@ const chrome =
   arg('--chrome') ??
   process.env.CHROME_PATH ??
   (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
-const profile = arg('--profile') ?? mkdtempSync(join(tmpdir(), 'devin-chrome-profile-'));
+const profile = arg('--profile') ?? mkdtempSync(join(tmpdir(), 'tabrein-profile-'));
 const extensionPath = join(root, 'dist/extension');
 
 // With a custom --user-data-dir Chrome looks for native host manifests inside that directory,
-// so copy the one written by `devin-chrome install`.
-const hostManifestName = 'com.devin.chrome_bridge.json';
+// so copy the one written by `tabrein install`.
+const hostManifestName = 'io.github.kaili_yang.tabrein.json';
 const installedManifest =
-  process.platform === 'darwin'
+  // TABREIN_HOST_MANIFEST points tests at a throwaway registration instead of the user's own.
+  process.env.TABREIN_HOST_MANIFEST ??
+  (process.platform === 'darwin'
     ? join(homedir(), 'Library/Application Support/Google/Chrome/NativeMessagingHosts', hostManifestName)
-    : join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'google-chrome/NativeMessagingHosts', hostManifestName);
+    : join(process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'), 'google-chrome/NativeMessagingHosts', hostManifestName));
+console.log(`Native host registration: ${installedManifest}`);
 if (!existsSync(installedManifest)) {
   console.error(`Missing ${installedManifest}. Run \`node dist/host/cli.js install\` first.`);
   process.exit(1);

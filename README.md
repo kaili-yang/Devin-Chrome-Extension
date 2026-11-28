@@ -1,83 +1,140 @@
-# Devin for Chrome
+# TabRein for Devin
 
-Let Devin drive your own Chrome: open pages, read them, click, type, fill forms, upload files, read the
-console and network, run JavaScript, take screenshots. It is the Devin counterpart of Claude in Chrome
-(`claude --chrome`). Devin works in your real browser, so it is already signed in wherever you are.
+Let the Devin agent on your computer drive your own Chrome: open pages, read them, click, type, fill forms, upload
+files, read the console and network, take screenshots and record GIFs. It works in your real browser, so it is already
+signed in wherever you are.
+
+**Status:** version 0.1.0, not yet on the Chrome Web Store. Install it from source (below).
+**Requirements:** macOS or Linux, Chrome or another Chromium browser (Chrome 116+), Node.js 22+, pnpm, and the Devin CLI.
+
+> Independent open-source project. Not made, endorsed or supported by [Cognition](https://cognition.com), the maker of
+> Devin. Its tool set is broadly modelled on Claude in Chrome's public tool interface; the code is original, and the
+> project is not affiliated with Anthropic.
 
 ```
-Devin ──stdio/MCP──▶ devin-chrome mcp ──unix socket──▶ devin-chrome native-host ──native messaging──▶ extension ──CDP / chrome.*──▶ tabs
+Devin ──stdio/MCP──▶ tabrein mcp ──unix socket──▶ tabrein native-host ──native messaging──▶ extension ──CDP / chrome.*──▶ tabs
 ```
 
-- **MCP server** (`devin-chrome mcp`): Devin starts one per session. It exposes the browser tools and forwards calls.
-- **Native host** (`devin-chrome native-host`): Chrome starts it when the extension connects. It listens on
-  `~/.local/state/devin-chrome/run/<pid>.sock` (0600) and passes calls from any number of Devin sessions to the extension.
-  Every call carries an id, so parallel calls and parallel sessions work (Claude's local bridge allows one call at a time).
-- **Extension** (MV3): runs each call through `chrome.debugger` (screenshots, trusted mouse/keyboard input, JS, console, network)
-  and an isolated-world page script (accessibility tree, element refs, form filling, file upload).
+- **MCP server** (`tabrein mcp`): Devin starts one per session. It exposes the tools and forwards calls.
+- **Native host** (`tabrein native-host`): Chrome starts it when the extension connects. It listens on
+  `~/.local/state/tabrein/run/<pid>.sock` (0600) and serves any number of sessions. Calls over 1 MB are sent in pieces.
+- **Extension** (MV3): `chrome.debugger` for input, screenshots and logs; dormant content scripts for the element tree,
+  form filling and the Stop bar.
 
 ## Setup
 
-```bash
-pnpm install
-pnpm build
-node dist/host/cli.js install --register   # native host for every Chromium browser found + `devin mcp add -s user devin-chrome`
-```
+1. Get the code, build it, and register the helper with your browsers and with Devin:
 
-Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `dist/extension` (the built folder; `static/` only holds source files and will not load).
-The extension id is always `nilneddnppfiiemdobniijeookebeflm` (fixed by the `key` in the manifest), which is the id the native host allows.
-Click the toolbar icon to check the status, then run `node dist/host/cli.js doctor` to check every link in the chain.
+   ```bash
+   git clone https://github.com/kaili-yang/Devin-Chrome-Extension
+   cd Devin-Chrome-Extension
+   pnpm install && pnpm build
+   node dist/host/cli.js install --register
+   ```
 
-Start a new Devin session and ask something like *"open my staging site and check that the signup form works"*.
+   `--register` runs `devin mcp add -s user tabrein` for you. The helper runs from this folder with the Node.js binary you
+   installed it with: after moving the folder or switching Node versions, run `install` again.
+2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and pick `dist/extension` (not
+   `static/`).
+3. A "Before you turn on" page opens. Read what is collected and where it goes, then accept. Until you do, the extension
+   does not connect and refuses every call.
+4. Check the chain, then start a new Devin session and ask something like *"open my staging site and check that the
+   signup form works"*:
+
+   ```bash
+   node dist/host/cli.js doctor
+   ```
+
+   The first time the agent uses a website that is not on localhost, a window asks you to allow it.
+
+The unpacked extension's id is always `nilneddnppfiiemdobniijeookebeflm` (fixed by the manifest `key`). A Chrome Web
+Store build has another id: add it to `STORE_EXTENSION_IDS` in `src/shared/protocol.ts`, or pass `--extension-id <id>`
+to `install`.
+
+**Upgrading from "Devin for Chrome":** build and run the install command again (it removes the old browser
+registration), run `devin mcp remove devin-chrome`, reload the extension, accept the notice and restart Devin.
+
+**Uninstall:** `node dist/host/cli.js uninstall`, `devin mcp remove tabrein`, remove the extension, and delete
+`~/.local/state/tabrein` if you do not want to keep saved screenshots and GIFs.
 
 ## Tools
 
-Names and parameters follow Claude in Chrome, so models that know those tools use these correctly.
-
 | Tool | What it does |
 |---|---|
-| `tabs_context` | List the session's tabs; `createIfEmpty` opens a window with a blue **Devin** tab group |
-| `tabs_create` / `tabs_close` | Open or close tabs inside the group |
-| `navigate` | Go to a URL, or `back` / `forward`, and wait for the page to load |
-| `computer` | `screenshot`, `zoom`, `left_click`/`right_click`/`double_click`/`triple_click`, `hover`, `left_click_drag`, `type`, `key`, `scroll`, `scroll_to`, `wait`; target a `ref` or a screenshot `coordinate` |
-| `read_page` | Accessibility-style tree with `ref_N` element references (`filter: "interactive"`, `depth`, `ref_id`, `max_chars`) |
-| `find` | Keyword search over elements ("email field", "submit button"), top 20 with refs |
-| `form_input` | Set inputs, textareas, selects (by value or visible text), checkboxes, radios and contenteditable, with input/change events (works with React) |
-| `file_upload` | Attach local files to `<input type="file">` (up to 700 KB in total) |
-| `get_page_text` | Readable text of the page |
-| `read_console_messages` / `read_network_requests` | What the tab logged and requested |
-| `javascript_tool` | Evaluate JS in the page (top-level `await`, returns JSON) |
-| `resize_window` | Resize the window |
-| `browser_batch` | Several calls in one round trip, stops at the first error |
+| `tabs_context_mcp`, `tabs_create_mcp`, `tabs_close_mcp` | The session's tab group |
+| `navigate` | URL, `back`, `forward` |
+| `computer` | `screenshot`, `zoom` (with `scale`, `save_to_disk`), clicks, `hover`, drag, `type`, `key`, `scroll`, `scroll_to`, `wait` |
+| `read_page` | Element tree with `ref_N`; `all` includes hidden elements, marked `(hidden)` |
+| `find` | Keyword search over elements, top 20 |
+| `form_input`, `file_upload` (10 MB), `upload_image` | Forms, local files, recent screenshots |
+| `get_page_text`, `read_console_messages`, `read_network_requests` | Page text and logs (current domain only, secrets redacted) |
+| `javascript_tool` | Evaluate JS (off until enabled in the popup) |
+| `resize_window`, `browser_batch` | Window size; several calls at once |
+| `gif_creator` | Record and export a GIF (last 60 frames) |
+| `update_plan` | The user approves a plan and its sites at once |
+| `shortcuts_list`, `shortcuts_execute` | Instructions saved in the options page |
+| `list_connected_browsers`, `select_browser`, `switch_browser` | Choose a browser profile; with several connected you must choose. `TABREIN_BROWSER=<deviceId>` presets it |
+
+## Differences from Claude in Chrome
+
+- No cloud bridge, side panel chat, scheduled tasks or voice: those need a hosted service or an agent inside the extension.
+- `find` matches keywords; it does not use a language model.
+- No enterprise policies or server-side site reputation list; protection is your approvals and blocked list.
+- `shortcuts_execute` returns the saved instructions to your agent; the extension does not run an agent itself.
 
 ## Safety
 
-- **Tab group isolation**: each Devin session gets its own tab group, and tools refuse any tab outside it. To share an existing tab, drag it into the group.
-- **Popup controls**: **Pause** refuses all calls, and **Blocked sites** lists hosts Devin may not open or touch (subdomains included).
-- Password, one-time-code and credit-card field values show as `[value redacted]` in `read_page`. JS dialogs are accepted automatically and logged, so they cannot block the page.
-- Devin's own permission prompts still apply to every MCP tool call.
-- `chrome://` pages, the Web Store and other extensions' pages cannot be controlled (Chrome forbids it). If DevTools is open on a tab, the debugger cannot attach there.
+- **Consent first**: until you accept the data use notice the extension does not connect and refuses every call.
+- **Tab group isolation** separates *tabs*, not *data*: the agent's tabs share your cookies and sign-ins.
+- **Per-site approval** (on by default): for the session, always, or no. Closing the window, no answer, or pause refuses.
+  Exact hostnames; `localhost`, `*.localhost`, `127.0.0.1`, `[::1]` never ask. It covers the page in the tab, not frames
+  it embeds or requests that JavaScript makes. Results are withheld if the tab moves elsewhere while being read. Each
+  `tabrein call` is its own session.
+- **Stop bar** on controlled tabs pauses everything. It is hidden during screenshots and mouse input.
+- **Time limit**: each call has 105 s in the extension, shared by everything in a batch. A call the MCP server gave up on
+  is cancelled; a step already under way may still have happened.
+- **Logs** are limited to the current domain; token-like values in addresses and console text are redacted (best effort).
+- **Form redaction** is best effort. Screenshots, recordings and page text are not filtered.
+- **Dialogs**: `alert` is closed; `confirm`, `prompt` and leave-page dialogs are cancelled.
+- **Blocked sites** also stops requests from controlled tabs (not WebSockets; maybe not service workers).
+- **Uploads** only from the MCP server's working directory or `TABREIN_UPLOAD_DIRS`; hidden and key files are refused.
+- **Saved images** go to `~/.local/state/tabrein/outputs` (`TABREIN_OUTPUT_DIR`), never over existing files.
+- **Hidden windows**: attached tabs use focus emulation, so pages there think they are visible. A click the page does not
+  report receiving fails and is not retried.
+- **Untrusted pages** can try to steer the agent (prompt injection). Keep your agent's permission prompts on.
+- Any program running as you can use the local socket, without your agent's permission prompts.
+
+See the [privacy policy](PRIVACY.md). To report a problem, [open an issue](https://github.com/kaili-yang/Devin-Chrome-Extension/issues).
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/shared/` | Wire protocol and tool schemas, used by both sides |
+| `src/host/` | CLI, MCP server, native host, browser selection |
+| `src/extension/` | Service worker, tool handlers, site approval, content scripts, extension pages |
+| `static/` | Manifest, HTML pages, icons |
+| `tests/unit/` | Vitest suites, including the service worker against a fake `chrome` API |
+| `store/` | Chrome Web Store listing text, reviewer notes and images |
 
 ## Development
 
 ```bash
-pnpm test            # vitest: framing, native host ⇄ bridge mux, MCP server, a11y engine (jsdom), keys, installer
-pnpm typecheck
-pnpm build           # esbuild → dist/extension (unpacked extension) + dist/host/cli.js
-node scripts/dev-chrome.mjs [--port 9333]    # separate Chrome profile with the extension loaded (see below)
-node scripts/smoke-mcp.mjs [url]             # end-to-end through the real MCP stdio server
-node dist/host/cli.js call navigate '{"url":"example.com"}'
-node dist/host/cli.js call computer '{"action":"screenshot"}' --out /tmp/shot.jpg
+pnpm test && pnpm typecheck && pnpm build
+node scripts/dev-chrome.mjs [--port 9333]    # separate Chrome profile with the extension (accept the notice there)
+node scripts/smoke-mcp.mjs [url]             # through the real MCP stdio server
+node scripts/package.mjs                     # Chrome Web Store zip
 ```
 
-`dev-chrome.mjs` loads the extension through the DevTools pipe (`Extensions.loadUnpacked`), because branded Chrome ignores
-`--load-extension` since version 137. It also copies the native host manifest into the profile, because Chrome only looks inside the
-`--user-data-dir` when one is given. Start it again after each build. Use a fresh profile (the default): an old profile can keep running a stale service worker.
+`dev-chrome.mjs` loads the extension over the DevTools pipe, because branded Chrome ignores `--load-extension`. Restart it
+with a fresh profile after each build. Native host log: `~/.local/state/tabrein/native-host.log`.
 
-Native host log: `~/.local/state/devin-chrome/native-host.log`.
+## Limits
 
-## Limits (MVP)
+- macOS and Linux only.
+- Cross-origin iframes are listed but not read. Only open shadow roots are walked.
 
-- macOS and Linux only (Windows would need registry-based host registration and named pipes).
-- `find` ranks by keywords; Claude uses a model for this.
-- Cross-origin iframes are listed but not looked into. Shadow DOM is walked only when it is open.
-- No GIF recording and no side-panel chat. Devin drives the browser; you do not chat inside it.
+## License
+
+[MIT](LICENSE) © 2026 [kaili-yang](https://github.com/kaili-yang). Bundled third-party licences are in
+`THIRD_PARTY_NOTICES.md` of each build.

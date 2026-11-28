@@ -2,9 +2,11 @@ import { chmodSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
 import {
+  MAX_CALL_BYTES,
   MAX_HOST_TO_EXTENSION_BYTES,
   PROTOCOL_VERSION,
   errorResult,
+  toChunks,
   type ClientToHost,
   type ExtensionInfo,
   type ExtensionToHost,
@@ -23,6 +25,7 @@ export interface NativeHostOptions {
 
 interface Client {
   socket: Socket;
+  protocol: number;
   sessionId: string | null;
   client: string;
 }
@@ -82,9 +85,16 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
   } catch {}
 
   let extension: ExtensionInfo | null = null;
+  let extensionProtocol: number | null = null;
+  const mismatch = (who: string, theirs: number) =>
+    errorResult(
+      `Version mismatch: the ${who} speaks protocol ${theirs}, this native host speaks ${PROTOCOL_VERSION}. ` +
+        'Update the older side (extension or local tabrein helper), then restart Chrome and Devin.',
+    );
   const clients = new Set<Client>();
   const pending = new Map<number, Pending>();
   let nextId = 1;
+  const connectRequests = new Map<number, Client>();
 
   const toExtension = (msg: HostToExtension) => opts.output.write(encodeFrame(msg));
   const toClient = (client: Client, msg: HostToClient) => {
@@ -98,6 +108,7 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
       switch (msg.type) {
         case 'hello':
           extension = msg.extension;
+          extensionProtocol = msg.protocol;
           log(`extension hello ${JSON.stringify(msg.extension)}`);
           // Re-announce sessions that connected before the extension said hello (e.g. after a reload).
           for (const c of clients) if (c.sessionId) toExtension({ type: 'session_opened', sessionId: c.sessionId, client: c.client });
@@ -105,6 +116,12 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
         case 'ping':
           toExtension({ type: 'pong' });
           break;
+        case 'connect_accept': {
+          const waiting = connectRequests.get(msg.requestId);
+          connectRequests.delete(msg.requestId);
+          if (waiting) toClient(waiting, { type: 'connect_accepted' });
+          break;
+        }
         case 'result': {
           const p = pending.get(msg.id);
           if (!p) return;
@@ -119,9 +136,23 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
 
   const handleClientMessage = (client: Client, msg: ClientToHost) => {
     switch (msg.type) {
+      case 'connect_request': {
+        const requestId = nextId++;
+        connectRequests.set(requestId, client);
+        toExtension({ type: 'connect_request', requestId });
+        break;
+      }
+      case 'cancel':
+        for (const [id, p] of pending) {
+          if (p.client !== client || p.clientCallId !== msg.id) continue;
+          pending.delete(id);
+          toExtension({ type: 'cancel', id });
+        }
+        break;
       case 'hello':
         client.sessionId = msg.sessionId;
         client.client = msg.client;
+        client.protocol = msg.protocol;
         log(`client hello session=${msg.sessionId} client=${msg.client}`);
         toClient(client, { type: 'welcome', protocol: PROTOCOL_VERSION, hostPid: pid, extension });
         toExtension({ type: 'session_opened', sessionId: msg.sessionId, client: msg.client });
@@ -134,26 +165,38 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
           toClient(client, { type: 'result', id: msg.id, result: errorResult('Protocol error: hello required before call.') });
           return;
         }
+        const refusal =
+          client.protocol !== PROTOCOL_VERSION
+            ? mismatch('MCP server', client.protocol)
+            : extensionProtocol !== null && extensionProtocol !== PROTOCOL_VERSION
+              ? mismatch('extension', extensionProtocol)
+              : null;
+        if (refusal) {
+          toClient(client, { type: 'result', id: msg.id, result: refusal });
+          return;
+        }
         const id = nextId++;
         const frame: HostToExtension = { type: 'call', id, sessionId: client.sessionId, tool: msg.tool, args: msg.args };
         const size = Buffer.byteLength(JSON.stringify(frame));
-        if (size > MAX_HOST_TO_EXTENSION_BYTES) {
+        if (size > MAX_CALL_BYTES) {
           toClient(client, {
             type: 'result',
             id: msg.id,
-            result: errorResult(`Request is ${Math.round(size / 1024)} KB; Chrome limits messages to the extension to 1 MB.`),
+            result: errorResult(`Request is ${Math.round(size / 1024)} KB; the limit is ${MAX_CALL_BYTES / 1024 / 1024} MB.`),
           });
           return;
         }
         pending.set(id, { client, clientCallId: msg.id });
-        toExtension(frame);
+        // Leave a margin below Chrome's limit for the framing itself.
+        if (size < MAX_HOST_TO_EXTENSION_BYTES - 1024) toExtension(frame);
+        else for (const chunk of toChunks(id, JSON.stringify(frame))) toExtension(chunk);
         break;
       }
     }
   };
 
   const server = createServer((socket) => {
-    const client: Client = { socket, sessionId: null, client: 'unknown' };
+    const client: Client = { socket, protocol: PROTOCOL_VERSION, sessionId: null, client: 'unknown' };
     clients.add(client);
     onFrames(
       socket,
@@ -166,7 +209,17 @@ export async function startNativeHost(opts: NativeHostOptions): Promise<NativeHo
     socket.on('error', () => {});
     socket.on('close', () => {
       clients.delete(client);
-      for (const [id, p] of pending) if (p.client === client) pending.delete(id);
+      for (const [requestId, waiting] of connectRequests) {
+        if (waiting !== client) continue;
+        connectRequests.delete(requestId);
+        toExtension({ type: 'connect_cancel', requestId });
+      }
+      for (const [id, p] of pending) {
+        if (p.client !== client) continue;
+        pending.delete(id);
+        // Nobody is waiting for the answer any more, so the extension must not carry on.
+        toExtension({ type: 'cancel', id });
+      }
       const sid = client.sessionId;
       if (sid && ![...clients].some((c) => c.sessionId === sid)) toExtension({ type: 'session_closed', sessionId: sid });
       log(`client closed session=${sid}`);

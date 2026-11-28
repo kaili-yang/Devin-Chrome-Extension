@@ -22,21 +22,30 @@
       textarea { width: 100%; box-sizing: border-box; height: 64px; font: 12px ui-monospace, monospace; }
       .row { display: flex; gap: 8px; margin-top: 10px; }
       button { flex: 1; padding: 6px; cursor: pointer; }
+      label.check { display: flex; align-items: center; gap: 6px; }
+      button.wide { width: 100%; margin-bottom: 8px; }
       .muted { opacity: 0.7; font-size: 12px; }
     </style>
   </head>
   <body>
-    <h1><img src="icons/icon48.png" alt="" />Devin for Chrome</h1>
+    <h1><img src="icons/icon48.png" alt="" />TabRein for Devin</h1>
     <div id="status" class="status">Checking…</div>
+    <button id="consent" class="wide" hidden>Review data use</button>
     <div id="sessions"></div>
+    <label class="check"><input id="ask-sites" type="checkbox" /> Ask before using a new site</label>
+    <label for="allowed">Always allowed sites <span class="muted">(one host per line, exact match; localhost never asks)</span></label>
+    <textarea id="allowed" placeholder="staging.example.com"></textarea>
     <label for="blocked">Blocked sites <span class="muted">(one host per line, includes subdomains)</span></label>
     <textarea id="blocked" placeholder="bank.example.com"></textarea>
+    <label class="check"><input id="allow-js" type="checkbox" /> Allow JavaScript</label>
+    <p class="muted">Lets Devin run code on its pages, which can read anything the page can, including secrets.</p>
     <div class="row">
       <button id="pause">Pause Devin</button>
       <button id="save">Save</button>
       <button id="reconnect">Reconnect</button>
     </div>
-    <p class="muted">Devin only controls tabs in its own blue “Devin” tab group. Drag a tab into the group to share it.</p>
+    <p class="muted">Devin only controls tabs in its own blue “TabRein” tab group. Drag a tab into the group to share it.</p>
+    <p class="muted"><a href="onboarding.html" target="_blank">Data use and setup</a> · <a href="options.html" target="_blank">Shortcuts and browser name</a></p>
     <script type="module" src="popup.js"></script>
   </body>
 </html>
